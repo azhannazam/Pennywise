@@ -89,8 +89,17 @@ export async function notifyIfOverLimit(
   );
   if (claim.modifiedCount !== 1) return; // already notified for this month and limit
 
-  await NotificationModel.create({
-    user: userId,
-    categories: [{ name: category, limit, spent, date: new Date() }],
-  });
+  try {
+    await NotificationModel.create({
+      user: userId,
+      categories: [{ name: category, limit, spent, date: new Date() }],
+    });
+  } catch (err) {
+    // Give the claim back so the next expense can retry the notification.
+    await BudgetModel.updateOne(
+      { _id: budget._id, "categories.name": category },
+      { $pull: { "categories.$.notified": key } }
+    ).catch(() => {});
+    throw err;
+  }
 }

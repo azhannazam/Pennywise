@@ -6,13 +6,24 @@ import { sendVerificationEmail } from "@/helpers/sendVerificationEmail";
 import dbConnect from "@/lib/dbConnect";
 import UserModel from "@/model/User";
 import bcrypt from "bcryptjs";
+import { signUpSchema } from "@/schemas/signUpSchema";
 
 export async function POST(request: Request) {
     await dbConnect();
     try {
       const body = await readJson(request);
       if (!body) return badJson();
-      const { username, fullName, email, password } = body as Record<string, any>;
+      const parsed = signUpSchema.safeParse(body);
+      if (!parsed.success) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: parsed.error.issues[0]?.message ?? "Invalid sign-up details",
+          }),
+          { status: 400 }
+        );
+      }
+      const { username, fullName, email, password } = parsed.data;
   
       const existingVerifiedUserByUsername = await UserModel.findOne({
         username,

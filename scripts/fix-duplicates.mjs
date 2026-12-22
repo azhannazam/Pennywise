@@ -85,7 +85,10 @@ try {
   if (dryRun) console.log("Dry run: nothing will be changed.\n");
 
   await mergeCollection(db, "budgets", "categories", (c) => `name:${c.name}`);
-  await mergeCollection(db, "stocks", "stocks", (s) => String(s._id));
+  let noId = 0; // rows without an _id are always kept
+  await mergeCollection(db, "stocks", "stocks", (s) =>
+    s._id ? `id:${s._id}` : `noid:${noId++}`
+  );
 
   console.log(dryRun ? "\nDry run finished." : "\nDone.");
 } catch (err) {

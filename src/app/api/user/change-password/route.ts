@@ -44,7 +44,7 @@ export async function PUT(req: Request) {
       if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
         return badJson();
       }
-      if (newPassword.length < 6) {
+      if (newPassword.trim().length < 6) {
         return new Response(
           JSON.stringify({
             success: false,

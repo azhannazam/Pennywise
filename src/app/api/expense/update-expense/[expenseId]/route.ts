@@ -63,7 +63,10 @@ export async function PUT(
     await expense.save();
 
     // An edit can push the category over its limit too.
-    await notifyIfOverLimit(auth.userId, expense.category, expense.date);
+    // The expense is already saved; a failed notification must not report an error.
+    await notifyIfOverLimit(auth.userId, expense.category, expense.date).catch((err) =>
+      console.error("Could not create limit notification:", err)
+    );
 
     return json({
       success: true,

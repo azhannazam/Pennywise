@@ -50,7 +50,10 @@ export async function POST(req: Request) {
     });
 
     // One notification per month when the category reaches its limit.
-    await notifyIfOverLimit(auth.userId, category, expenseDate);
+    // The expense is already saved; a failed notification must not report an error.
+    await notifyIfOverLimit(auth.userId, category, expenseDate).catch((err) =>
+      console.error("Could not create limit notification:", err)
+    );
 
     return json(
       { success: true, message: "Expense created successfully", data: newExpense },
