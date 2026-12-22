@@ -18,9 +18,12 @@ export function sortByName<T extends { name?: string }>(rows: T[] | undefined | 
   return [...(rows ?? [])].sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
 }
 
-/** A stable colour for a category name. */
+/**
+ * A stable colour for a category name. `allNames` should be every budget category the
+ * user has (not just the ones in one chart), so a category gets the same colour in every
+ * chart even when a month or a chart leaves some categories out.
+ */
 export function colorForCategory(name: string, allNames: string[]): string {
-  const sorted = [...allNames].sort((a, b) => a.localeCompare(b));
-  const i = Math.max(0, sorted.indexOf(name));
-  return CATEGORY_COLORS[i % CATEGORY_COLORS.length];
+  const sorted = Array.from(new Set([...allNames, name])).sort((a, b) => a.localeCompare(b));
+  return CATEGORY_COLORS[sorted.indexOf(name) % CATEGORY_COLORS.length];
 }

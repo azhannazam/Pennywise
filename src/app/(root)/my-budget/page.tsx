@@ -2,7 +2,7 @@
 
 import BudgetCard from "@/components/BudgetCard";
 import { PageHeader, Panel, Stat, tableStyles } from "@/components/layout/Page";
-import { CATEGORY_COLORS, sortByName } from "@/lib/chartColors";
+import { colorForCategory, sortByName } from "@/lib/chartColors";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FiEdit3 } from "react-icons/fi";
 import {
@@ -306,7 +306,7 @@ const MyBudget = () => {
   const totalRemaining = totalBudgetLimit - totalSpent;
 
   // Data for the Pie Chart
-  // Sorted by name so each category keeps the same colour as on the dashboard.
+  // Sorted by name; colours come from the category name, so they match the dashboard.
   const pieChartData = sortByName(budgetCategories?.categories?.map(budget => ({
     name: budget.name,
     value: budget.limit, // Using limit for distribution
@@ -468,7 +468,7 @@ const MyBudget = () => {
                     label={({ percent }) => `${((percent ?? 0) * 100).toFixed(0)}%`}
                   >
                     {pieChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
+                      <Cell key={`cell-${index}`} fill={colorForCategory(entry.name, pieChartData.map((d) => d.name))} />
                     ))}
                   </Pie>
                   <Tooltip

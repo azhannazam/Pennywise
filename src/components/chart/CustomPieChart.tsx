@@ -19,12 +19,12 @@ import {
 } from "../ui/select";
 import { months } from "@/constants";
 import { Panel } from "../layout/Page";
-import { CATEGORY_COLORS, sortByName } from "@/lib/chartColors";
+import { colorForCategory, sortByName } from "@/lib/chartColors";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 
 
-const PieChartCom: React.FC<{ data: any[] }> = ({ data }) => {
+const PieChartCom: React.FC<{ data: any[]; categoryNames: string[] }> = ({ data, categoryNames }) => {
   return (
     <ResponsiveContainer width="100%" minHeight={300}>
       <PieChart>
@@ -35,11 +35,10 @@ const PieChartCom: React.FC<{ data: any[] }> = ({ data }) => {
           labelLine={false}
           label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
           outerRadius={80}
-          fill="#8884d8"
           dataKey="value"
         >
           {data.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
+            <Cell key={`cell-${index}`} fill={colorForCategory(entry.name, categoryNames)} />
           ))}
         </Pie>
         <Tooltip contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--popover-foreground))" }} />
@@ -49,7 +48,8 @@ const PieChartCom: React.FC<{ data: any[] }> = ({ data }) => {
   );
 };
 
-const CustomPieChart: React.FC = () => {
+// categoryNames: all of the user's budget categories, so colours match the Budget page.
+const CustomPieChart: React.FC<{ categoryNames?: string[] }> = ({ categoryNames = [] }) => {
   const [selectedMonth, setSelectedMonth] = useState<string>(
     months[new Date().getMonth()]
   );
@@ -102,7 +102,7 @@ const CustomPieChart: React.FC = () => {
         </Select>
       }
     >
-      <PieChartCom data={data} />
+      <PieChartCom data={data} categoryNames={categoryNames} />
     </Panel>
   );
 };

@@ -525,7 +525,7 @@ const MyInvestment = () => {
             <TabsTrigger value="yourStock">Your stocks</TabsTrigger>
           </TabsList>
           <p className="sm:hidden text-xs text-muted-foreground pb-2">
-            Swipe the table sideways to see Details and Delete.
+            Swipe the table sideways to see more columns.
           </p>
           <TabsContent value="topGainers">
             <MarketTable rows={investmentData?.topGainers} loading={loading} />

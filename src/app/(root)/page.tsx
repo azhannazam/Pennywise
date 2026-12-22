@@ -377,7 +377,9 @@ const Home = () => {
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <CustomPieChart />
+        <CustomPieChart
+          categoryNames={(budgetCategories?.categories ?? []).map((c: any) => String(c?.name ?? ""))}
+        />
         <Panel
           title="Recent budgets"
           action={
