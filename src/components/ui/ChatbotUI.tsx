@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkles, Bot, Loader2 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 
 const prompts = [
   "Track my monthly expenses",
@@ -17,9 +18,12 @@ export default function FinanceAssistant() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState("");
+  const [error, setError] = useState("");
 
   const askBot = async (question: string) => {
+    if (!question.trim() || loading) return;
     setQuery(question);
+    setError("");
     setLoading(true);
     setResponse("");
 
@@ -31,10 +35,16 @@ export default function FinanceAssistant() {
         body: JSON.stringify({ question })
       });
 
-      const data = await res.json();
-      setResponse(data.answer || "Sorry, I couldn't find an answer.");
-    } catch (error) {
-      setResponse("Something went wrong. Please try again.");
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        setError("Your session has expired. Please sign in again.");
+      } else if (!res.ok || !data.answer) {
+        setError(data.error || "Sorry, I couldn't get an answer. Please try again.");
+      } else {
+        setResponse(data.answer);
+      }
+    } catch {
+      setError("Network error. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -67,7 +77,8 @@ export default function FinanceAssistant() {
             whileHover={{ scale: 1.03 }}
             transition={{ type: "spring", stiffness: 300 }}
             key={i}
-            className="bg-[#1E293B] hover:bg-purple-600 text-white p-4 rounded-md border border-slate-700 flex items-start gap-2"
+            className="bg-[#1E293B] hover:bg-purple-600 text-white p-4 rounded-md border border-slate-700 flex items-start gap-2 text-left disabled:opacity-60"
+            disabled={loading}
             onClick={() => askBot(item)}
           >
             <Sparkles className="text-purple-300 mt-1" size={20} />
@@ -78,14 +89,16 @@ export default function FinanceAssistant() {
 
       <form onSubmit={handleSubmit} className="flex items-center gap-3 mb-4">
         <input
-          className="flex-1 p-3 rounded-md text-black outline-none"
+          maxLength={1000}
+          className="flex-1 min-w-0 p-3 rounded-md text-black outline-none"
           placeholder="Enter your financial question..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <button
           type="submit"
-          className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded"
+          disabled={loading || !query.trim()}
+          className="bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white px-4 py-2 rounded"
         >
           Ask
         </button>
@@ -108,8 +121,17 @@ export default function FinanceAssistant() {
           <h2 className="text-lg font-semibold text-purple-400 mb-2">
             📌 Answer:
           </h2>
-          <p className="text-white whitespace-pre-line">{response}</p>
+          {/* Gemini answers in Markdown: render headings, lists and bold text properly. */}
+          <div className="text-white space-y-2 [&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:text-purple-200 [&_table]:w-full [&_td]:border [&_td]:border-slate-600 [&_td]:px-2 [&_th]:border [&_th]:border-slate-600 [&_th]:px-2 overflow-x-auto">
+            <ReactMarkdown>{response}</ReactMarkdown>
+          </div>
         </motion.div>
+      )}
+
+      {!loading && error && (
+        <div className="mt-6 p-4 rounded border border-red-500 bg-red-500/10 text-red-300" role="alert">
+          {error}
+        </div>
       )}
 
       <p className="text-xs text-center mt-10 text-gray-400">

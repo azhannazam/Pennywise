@@ -45,9 +45,8 @@ export async function GET(req: Request) {
                 JSON.stringify({
                     success: false,
                     message: "No save goal found",
-                    data: saveGoal,
                 }),
-                { status: 401 }
+                { status: 404 }
             );
         }
 
@@ -109,7 +108,8 @@ export async function GET(req: Request) {
         }
 
         // Update currentSave with the calculated value
-        saveGoal.currentSave = totalSavings;
+        // Overspending can make this negative; show 0 instead of a negative balance.
+        saveGoal.currentSave = Math.max(0, totalSavings);
         await saveGoal.save();
 
         return new Response(
@@ -118,7 +118,7 @@ export async function GET(req: Request) {
                 message: "Saving Goal fetched and updated successfully",
                 data: saveGoal,
             }),
-            { status: 201 }
+            { status: 200 }
         );
     } catch (error) {
         console.error("Error fetching and updating saving goal:", error);

@@ -31,11 +31,19 @@ const MyFeedBack = () => {
   const [startDate, setStartDate] = useState<Date>();
   const [endDate, setEndDate] = useState<Date>();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<any>({});
+  const [feedback, setFeedback] = useState<any>(null);
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!startDate || !endDate) {
+      toast({ title: "Pick both dates", description: "Choose a start date and an end date.", variant: "destructive" });
+      return;
+    }
+    if (endDate < startDate) {
+      toast({ title: "Check the dates", description: "The end date must be after the start date.", variant: "destructive" });
+      return;
+    }
     setIsSubmitting(true);
     try {
       const response = await axios.post("/api/feedback", {

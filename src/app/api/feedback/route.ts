@@ -8,7 +8,7 @@ import UserModel from "@/model/User";
 import ExpenseModel from "@/model/Expense";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import SaveGoalModel from "@/model/SaveGoal";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GeminiError, generateText } from "@/lib/gemini";
 
 export async function POST(req: Request) {
   await dbConnect();
@@ -43,17 +43,9 @@ export async function POST(req: Request) {
     // Retrieve user save goal details
     const saveGoal = await SaveGoalModel.findOne({ user: ownerId });
 
-    if (!saveGoal) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "No savings goal found for the user",
-        }),
-        { status: 404 }
-      );
-    }
-
-    const { currentSave, goalAmount } = saveGoal;
+    // A savings goal is optional: feedback still works without one.
+    const currentSave = saveGoal?.currentSave ?? 0;
+    const goalAmount = saveGoal?.goalAmount ?? 0;
 
     // Extract budget details from req.body
     const { startDate, endDate } = await req.json();
@@ -61,6 +53,15 @@ export async function POST(req: Request) {
     // Convert startDate and endDate to Date objects
     const start = new Date(startDate);
     const end = new Date(endDate);
+
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return new Response(
+        JSON.stringify({ success: false, message: "Please pick a start and an end date" }),
+        { status: 400 }
+      );
+    }
+    // Include the whole end day.
+    end.setHours(23, 59, 59, 999);
 
     if (end <= start) {
         return new Response(
@@ -91,20 +92,12 @@ export async function POST(req: Request) {
       },
     ]);
 
-    let GEMINI_API_KEY: string = "";
-
-    if (process.env.GEMINI_API_KEY) {
-      GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-    }
-
-    const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-
     // Create a prompt to generate personalized recommendations
     const prompt = `
         Here is the user's financial data:
         - Monthly Salary: ${monthlySalary}
         - Current Savings: ${currentSave}
-        - Savings Goal: ${goalAmount}
+        - Savings Goal: ${goalAmount || "not set"}
         - Expenses by Category: ${JSON.stringify(expensesByCategory)}
 
         Please provide personalized recommendations in a structured format with headings and bullet points. Break down the recommendations into the following categories:
@@ -118,14 +111,7 @@ export async function POST(req: Request) {
         Ensure the output is well-organized and formatted with proper headings and bullet points.
       `;
 
-    const model = await genAI.getGenerativeModel({
-      model: "gemini-1.5-pro",
-    });
-
-    const result = await model.generateContent(prompt);
-
-    const recommendations =
-      result?.response.text() || "No recommendations available.";
+    const recommendations = await generateText(prompt);
 
     return new Response(
       JSON.stringify({
@@ -143,6 +129,12 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof GeminiError) {
+      return new Response(
+        JSON.stringify({ success: false, message: error.message }),
+        { status: 502 }
+      );
+    }
     console.error("Error calculating expenses:", error);
     return new Response(
       JSON.stringify({

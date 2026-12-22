@@ -1,69 +1,56 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import dbConnect from "@/lib/dbConnect";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/options";
-import mongoose from "mongoose";
+import { json, requireUser } from "@/lib/apiAuth";
 import UserModel from "@/model/User";
+import { usernameValidation } from "@/schemas/signUpSchema";
 
+// PUT /api/user/update-profile  { fullName?, username?, monthlySalary? }
 export async function PUT(req: Request) {
-  await dbConnect();
-
   try {
-    const session = await getServerSession(authOptions);
-    const _user: User = session?.user;
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
+    const { user } = auth;
 
-    if (!session || !_user) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Not authenticated" }),
-        { status: 401 }
-      );
-    }
-
-    const ownerId = new mongoose.Types.ObjectId(_user._id);
-
-    // Check if user exists and is verified
-    const user = await UserModel.findById({ _id: ownerId });
-    if (!user?.isVerified) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "User does not exist or is not verified",
-        }),
-        { status: 400 }
-      );
-    }
-
-    // Extract the fields from the request body
     const { fullName, username, monthlySalary } = await req.json();
 
-    
-    
+    if (typeof fullName === "string" && fullName.trim()) {
+      user.fullName = fullName.trim();
+    }
 
-    // Update the user details
-    user.fullName = fullName || user.fullName;
-    user.username = username || user.username;
-    user.monthlySalary = monthlySalary || user.monthlySalary;
+    if (typeof username === "string" && username.trim() && username.trim() !== user.username) {
+      const parsed = usernameValidation.safeParse(username.trim());
+      if (!parsed.success) {
+        return json({ success: false, message: parsed.error.issues[0].message }, 400);
+      }
+      const taken = await UserModel.exists({
+        username: parsed.data,
+        _id: { $ne: user._id },
+      });
+      if (taken) {
+        return json({ success: false, message: "That username is already taken" }, 409);
+      }
+      user.username = parsed.data;
+    }
 
-    // Save the updated user
+    // 0 is a valid salary (the old `monthlySalary || old` check ignored it).
+    if (monthlySalary !== undefined && monthlySalary !== null && monthlySalary !== "") {
+      const salary = Number(monthlySalary);
+      if (!Number.isFinite(salary) || salary < 0) {
+        return json({ success: false, message: "Monthly salary must be 0 or more" }, 400);
+      }
+      user.monthlySalary = salary;
+    }
+
     await user.save();
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "User details updated successfully",
-      }),
-      { status: 200 }
-    );
+    return json({
+      success: true,
+      message: "User details updated successfully",
+      data: { username: user.username, fullName: user.fullName },
+    });
   } catch (error) {
     console.error("Error updating user details:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Error updating user details",
-      }),
-      { status: 500 }
-    );
+    return json({ success: false, message: "Error updating user details" }, 500);
   }
 }

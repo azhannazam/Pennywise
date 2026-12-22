@@ -40,7 +40,7 @@ export async function PUT(req: Request) {
     // Extract budget details from req.body
     const { goalAmount } = await req.json();
 
-    if (!goalAmount) {
+    if (!(Number(goalAmount) > 0)) {
       return new Response(
         JSON.stringify({
           success: false,

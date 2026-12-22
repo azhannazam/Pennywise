@@ -72,14 +72,18 @@ export async function GET(req: Request) {
     const from = fromDate.toISOString().split("T")[0];
     const to = toDate.toISOString().split("T")[0];
 
-    // Extract symbols from the user's stocks
-    const symbols = userStocks.stocks.map((stock) => stock.symbol);
-
-    // Fetch news for each symbol
-    const newsPromises = symbols.map((symbol) =>
-      fetchCompanyNews(symbol, from, to)
+    // Unique symbols only, so a stock saved twice isn't fetched twice.
+    const symbols = Array.from(
+      new Set(userStocks.stocks.map((stock) => stock.symbol.toUpperCase()))
     );
-    const newsResults = await Promise.all(newsPromises);
+
+    // allSettled: one bad symbol must not wipe out the news for all the others.
+    const results = await Promise.allSettled(
+      symbols.map((symbol) => fetchCompanyNews(symbol, from, to))
+    );
+    const newsResults = results.map((r) =>
+      r.status === "fulfilled" && Array.isArray(r.value) ? r.value.slice(0, 20) : []
+    );
 
     return new Response(
       JSON.stringify({

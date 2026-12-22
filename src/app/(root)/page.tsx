@@ -48,7 +48,10 @@ const Home = () => {
   const [dashboardData, setDashBoardData] = useState<any>({});
   const [saveData, setSaveData] = useState<any>({});
   const [budgetCategories, setBudgetCategories] = useState<any>({});
+  // Saved goal (from the server) and the value typed in the dialog are kept apart,
+  // so typing doesn't move the progress bar before the goal is saved.
   const [goalAmount, setGoalAmount] = useState<number>(0);
+  const [goalInput, setGoalInput] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingRest, setLoadingReset] = useState<boolean>(false);
   const [range, setRange] = useState<string>("last 30 days");
@@ -76,29 +79,30 @@ const Home = () => {
     try {
       const response = await axios.get<ApiResponse>("/api/save/get-goal");
       if (response.data.success) {
-        setSaveData(response.data.data);
-        setGoalAmount(saveData.goalAmount);
-      } else {
-        console.log(response.data.message);
+        const goal = response.data.data as { goalAmount?: number; currentSave?: number };
+        setSaveData(goal);
+        // Use the fresh response (the old code read stale state here).
+        setGoalAmount(goal?.goalAmount ?? 0);
+        setGoalInput(String(goal?.goalAmount ?? ""));
       }
     } catch (error) {
+      // 404 = no goal yet; that's a normal state, nothing to show.
       const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message ??
-        "Error while fetching dashboard data";
+      if (axiosError.response?.status !== 404) {
+        console.error(axiosError.response?.data.message ?? "Error fetching saving goal");
+      }
     }
-  }, [saveData.goalAmount]);
+  }, []);
 
   const fetchUserBudgets = useCallback(async () => {
     try {
       const response = await axios.get<ApiResponse>("/api/budget/get-budget");
       if (response.data.success) {
         setBudgetCategories(response.data.data);
-      } else {
-        console.log(response.data.message);
       }
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
+      if (axiosError.response?.status === 404) return; // no budget yet
       let errorMessage =
         axiosError.response?.data.message ??
         "Error while fetching user details";
@@ -115,15 +119,35 @@ const Home = () => {
   }, [session, fetchDashboardData, fetchSavingGoal, fetchUserBudgets]);
 
   const handleGoalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setGoalAmount(Number(e.target.value));
+    setGoalInput(e.target.value);
+  };
+
+  const validGoalInput = () => {
+    const value = Number(goalInput);
+    if (!Number.isFinite(value) || value <= 0) {
+      toast({ title: "Invalid amount", description: "Enter a goal greater than 0.", variant: "destructive" });
+      return null;
+    }
+    return value;
+  };
+
+  const showError = (error: unknown, fallback: string) => {
+    const axiosError = error as AxiosError<ApiResponse>;
+    toast({
+      title: "Failed",
+      description: axiosError.response?.data.message ?? fallback,
+      variant: "destructive",
+    });
   };
 
   const handleSaveGoal = async () => {
+    const value = validGoalInput();
+    if (value === null) return;
     setLoading(true);
 
     try {
       const response = await axios.post<ApiResponse>("/api/save/create-goals", {
-        goalAmount,
+        goalAmount: value,
       });
 
       if (response.data.success) {
@@ -141,21 +165,20 @@ const Home = () => {
         });
       }
     } catch (error) {
-      const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message ??
-        "Error while creating saveGoal data";
+      showError(error, "Error while saving the goal");
     } finally {
       setLoading(false);
     }
   };
 
   const handleResetGoal = async () => {
+    const value = validGoalInput();
+    if (value === null) return;
     setLoadingReset(true);
 
     try {
       const response = await axios.put<ApiResponse>("/api/save/reset-goal", {
-        goalAmount,
+        goalAmount: value,
       });
 
       if (response.data.success) {
@@ -173,9 +196,7 @@ const Home = () => {
         });
       }
     } catch (error) {
-      const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message ?? "Error while reset saveGoal data";
+      showError(error, "Error while resetting the goal");
     } finally {
       setLoadingReset(false);
     }
@@ -183,7 +204,7 @@ const Home = () => {
 
   const progressValue =
     goalAmount > 0
-      ? ((saveData?.currentSave) / goalAmount) * 100
+      ? Math.min(100, Math.max(0, ((saveData?.currentSave || 0) / goalAmount) * 100))
       : 0;
 
 
@@ -243,7 +264,7 @@ const Home = () => {
                         placeholder="$1000"
                         className="col-span-3"
                         type="number"
-                        value={goalAmount}
+                        value={goalInput}
                         onChange={handleGoalChange}
                       />
                     </div>
@@ -252,6 +273,7 @@ const Home = () => {
                     {goalAmount > 0 && (
                       <Button 
                         onClick={handleResetGoal}
+                        disabled={loadingRest}
                         variant="outline"
                         className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                       >

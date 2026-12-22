@@ -3,13 +3,17 @@ export const dynamic = "force-dynamic";
 
 // src/app/api/chatbot/route.ts
 // This file defines a server-side API endpoint for your chatbot.
-// It now integrates a custom ML model for query classification
-// before calling the Gemini API.
+// It uses the custom ML model (TF-IDF + Multinomial Naive Bayes, trained in
+// ml-model-training/) to classify the question, then asks Gemini with a prompt
+// tailored to that category and to the logged-in user's own financial data.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { promises as fs } from 'fs';
-import path from 'path';
-import * as XLSX from 'xlsx';
+import { monthRange, requireUser } from '@/lib/apiAuth';
+import { spentByCategory } from '@/lib/budget';
+import { GeminiError, generateText } from '@/lib/gemini';
+import BudgetModel from '@/model/Budget';
+import ExpenseModel from '@/model/Expense';
+import SaveGoalModel from '@/model/SaveGoal';
 
 // ============================================================================
 // --- START OF MODEL PARAMETERS (PASTE YOUR COPIED OUTPUT HERE) ---
@@ -2121,6 +2125,7 @@ function transformQueryToTfidf(query: string): number[] {
 
 // Function to predict category using Naive Bayes logic (matches Python's MultinomialNB)
 function predictNaiveBayes(tfidfVector: number[]): string {
+    if (!tfidfVector.some(v => v > 0)) return ''; // no known words: unclassified
     let bestClass = '';
     let maxLogProb = -Infinity;
 
@@ -2147,133 +2152,129 @@ function predictNaiveBayes(tfidfVector: number[]): string {
 }
 
 
+const MAX_QUESTION_LENGTH = 1000;
+
+/** Builds a short plain-text summary of the user's own finances for the AI prompt. */
+async function buildUserFinanceSummary(
+  auth: Extract<Awaited<ReturnType<typeof requireUser>>, { ok: true }>
+): Promise<string> {
+  const { userId, user } = auth;
+  const { start, end } = monthRange();
+  const ninetyDaysAgo = new Date(Date.now() - 90 * 86400000);
+
+  const [budget, spentThisMonth, recentByCategory, monthlyTotals, saveGoal] =
+    await Promise.all([
+      BudgetModel.findOne({ user: userId }).lean(),
+      spentByCategory(userId, start, end),
+      ExpenseModel.aggregate<{ _id: string; total: number; count: number }>([
+        { $match: { user: userId, date: { $gte: ninetyDaysAgo } } },
+        { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
+        { $sort: { total: -1 } },
+      ]),
+      ExpenseModel.aggregate<{ _id: { y: number; m: number }; total: number }>([
+        { $match: { user: userId, date: { $gte: ninetyDaysAgo } } },
+        {
+          $group: {
+            _id: { y: { $year: '$date' }, m: { $month: '$date' } },
+            total: { $sum: '$amount' },
+          },
+        },
+        { $sort: { '_id.y': 1, '_id.m': 1 } },
+      ]),
+      SaveGoalModel.findOne({ user: userId }).lean(),
+    ]);
+
+  const currency = user.currency || 'USD';
+  const lines: string[] = [
+    `Currency: ${currency}`,
+    `Monthly salary: ${user.monthlySalary || 'not set'}`,
+  ];
+
+  if (budget?.categories?.length) {
+    lines.push('Budget categories this month (spent / limit):');
+    for (const c of budget.categories) {
+      lines.push(`- ${c.name}: ${spentThisMonth.get(c.name) ?? 0} / ${c.limit}`);
+    }
+  } else {
+    lines.push('Budget: none created yet.');
+  }
+
+  if (recentByCategory.length) {
+    lines.push('Spending by category, last 90 days:');
+    for (const r of recentByCategory) {
+      lines.push(`- ${r._id}: ${r.total} (${r.count} expenses)`);
+    }
+    lines.push('Total spending per month, last 90 days:');
+    for (const m of monthlyTotals) {
+      lines.push(`- ${m._id.y}-${String(m._id.m).padStart(2, '0')}: ${m.total}`);
+    }
+  } else {
+    lines.push('Expenses: none recorded in the last 90 days.');
+  }
+
+  lines.push(
+    saveGoal
+      ? `Savings goal: ${saveGoal.goalAmount} (saved so far: ${saveGoal.currentSave})`
+      : 'Savings goal: none set.'
+  );
+
+  return lines.join('\n');
+}
+
 export async function POST(req: NextRequest) {
   try {
+    // Login required: the answer uses the user's data, and it protects the free AI quota.
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
+
     const { question } = await req.json();
-
-    if (!question || typeof question !== 'string') {
-      return NextResponse.json({ error: 'Invalid or missing question in request body.' }, { status: 400 });
+    if (typeof question !== 'string' || !question.trim()) {
+      return NextResponse.json({ error: 'Please type a question.' }, { status: 400 });
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      return NextResponse.json(
+        { error: `Please keep questions under ${MAX_QUESTION_LENGTH} characters.` },
+        { status: 400 }
+      );
     }
 
-    // --- ML Model Integration: Classify the user query ---
-    const tfidfVector = transformQueryToTfidf(question);
-    const predictedCategory = predictNaiveBayes(tfidfVector);
-    console.log(`User query: "${question}" classified as: "${predictedCategory}"`);
-    // --- End ML Model Integration ---
+    // --- ML model: classify the question ---
+    const predictedCategory = predictNaiveBayes(transformQueryToTfidf(question));
 
-    // Access the API key from environment variables.
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.error("GEMINI_API_KEY is not set in environment variables.");
-      return NextResponse.json({ error: 'Server configuration error: API key missing.' }, { status: 500 });
-    }
+    const financeSummary = await buildUserFinanceSummary(auth);
 
-    // --- Read data from ALL Excel/CSV files in public/data ---
-    let allFinancialData = '';
-    const dataDirectoryPath = path.join(process.cwd(), 'public', 'data');
+    const rules = `Answer in clear Markdown with short headings and bullet points. Be concise and practical. Use the user's own numbers when they help. If the data needed is missing, say what the user can add in the app (budget categories, expenses, monthly salary, savings goal).`;
 
-    try {
-      const files = await fs.readdir(dataDirectoryPath);
-      const dataPromises = files.map(async (file) => {
-        const filePath = path.join(dataDirectoryPath, file);
-        const fileExtension = path.extname(file).toLowerCase();
-
-        if (fileExtension === '.csv') {
-          console.log(`Reading CSV file: ${file}`);
-          const content = await fs.readFile(filePath, 'utf8');
-          return `--- Data from ${file} ---\n${content}\n`;
-        } else if (fileExtension === '.xlsx') {
-          console.log(`Reading XLSX file: ${file}`);
-          const fileBuffer = await fs.readFile(filePath);
-          const workbook = XLSX.read(fileBuffer, { type: 'buffer' });
-          let sheetData = '';
-          workbook.SheetNames.forEach(sheetName => {
-            const worksheet = workbook.Sheets[sheetName];
-            const csv = XLSX.utils.sheet_to_csv(worksheet);
-            sheetData += `--- Sheet: ${sheetName} ---\n${csv}\n`;
-          });
-          return `--- Data from ${file} ---\n${sheetData}\n`;
-        }
-        return '';
-      });
-
-      const contents = await Promise.all(dataPromises);
-      allFinancialData = contents.filter(Boolean).join('\n');
-
-      if (allFinancialData.trim() === '') {
-        allFinancialData = 'No relevant financial data files were found or processed.';
-      } else {
-        console.log("All financial data files processed successfully.");
-      }
-
-    } catch (fileError) {
-      console.error(`Error processing financial data files in ${dataDirectoryPath}:`, fileError);
-      allFinancialData = 'An error occurred while loading financial data files.';
-    }
-    // --- END Data Reading ---
-
-    // Define the prompt for the AI assistant, now refined by the predicted category.
-    let refinedPrompt: string;
-
+    let role: string;
     switch (predictedCategory) {
-      case "Expense Inquiry":
-        refinedPrompt = `You are an AI personal finance assistant specializing in expense analysis. Based on the following financial data and user query, provide a concise summary or analysis of their expenses. Focus on extracting relevant numbers and trends from the data if possible. Do not provide disclaimers. Do not mention that you are an AI. Do not provide any information about the data you were trained on.
-
-        ${allFinancialData}
-
-        User query: "${question}"`;
+      case 'Expense Inquiry':
+        role = 'You are a personal finance assistant specialising in expense analysis. Summarise and analyse the user\'s spending, pointing out trends and the biggest categories.';
         break;
-      case "Budget Creation":
-        refinedPrompt = `You are an AI personal finance assistant specializing in budget planning. Based on the user's query, provide helpful and actionable advice on how to create or adjust a budget. If relevant, suggest how they might use the provided financial data to inform their budget. Do not provide disclaimers. Do not mention that you are an AI. Do not provide any information about the data you were trained on.
-
-        ${allFinancialData}
-
-        User query: "${question}"`;
+      case 'Budget Creation':
+        role = 'You are a personal finance assistant specialising in budget planning. Give actionable advice on creating or adjusting the user\'s budget.';
         break;
-      case "Investment Advice":
-        refinedPrompt = `You are an AI investment advisor. Based on the user's query, provide general, helpful advice on investment strategies. Do NOT provide specific financial recommendations or act as a financial planner. Emphasize general principles. Do not provide disclaimers. Do not mention that you are an AI. Do not provide any information about the data you were trained on.
-
-        User query: "${question}"`; // Financial data might be less relevant for general investment advice unless the query asks about specific numbers.
+      case 'Investment Advice':
+        role = 'You are a personal finance assistant giving general investment education. Explain general principles; do not recommend specific securities.';
         break;
-      default: // Fallback for unclassified or general queries
-        refinedPrompt = `You are an AI personal finance assistant. Provide helpful and concise advice on finance, budgeting, expenses, and investment based on the following user query. Use the provided financial data as context if relevant, but do not directly quote it unless necessary. Do not provide disclaimers. Do not mention that you are an AI. Do not provide any information about the data you were trained on.
-
-        ${allFinancialData}
-
-        User query: "${question}"`;
-        break;
+      default:
+        role = 'You are a helpful personal finance assistant covering budgeting, expenses, saving and investing.';
     }
 
+    const prompt = `${role}
+${rules}
 
-    // Construct the payload for the Gemini API call.
-    const payload = {
-      contents: [{ role: "user", parts: [{ text: refinedPrompt }] }],
-    };
+The user's financial data from the Pennywise app:
+${financeSummary}
 
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+User question: """${question.trim()}"""`;
 
-    // Make the HTTP POST request to the Gemini API
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    const result = await response.json();
-
-    // Check if the Gemini API returned a valid response structure
-    if (result.candidates && result.candidates.length > 0 &&
-        result.candidates[0].content && result.candidates[0].content.parts &&
-        result.candidates[0].content.parts.length > 0) {
-      const aiResponseText = result.candidates[0].content.parts[0].text;
-      return NextResponse.json({ answer: aiResponseText });
-    } else {
-      console.error("Unexpected API response structure from Gemini:", result);
-      return NextResponse.json({ error: 'Failed to get a valid response from the AI.' }, { status: 500 });
-    }
-
+    const answer = await generateText(prompt);
+    return NextResponse.json({ answer, category: predictedCategory || 'General' });
   } catch (error) {
-    console.error('Error in API route:', error);
-    return NextResponse.json({ error: 'Internal server error.' }, { status: 500 });
+    if (error instanceof GeminiError) {
+      return NextResponse.json({ error: error.message }, { status: 502 });
+    }
+    console.error('Error in chatbot route:', error);
+    return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

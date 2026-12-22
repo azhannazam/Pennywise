@@ -8,14 +8,19 @@ import { Loader2 } from "lucide-react";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { MdInvertColors, MdMoney } from "react-icons/md";
 import { z } from "zod";
 
+// Only allow same-site paths (e.g. "/my-budget"), never another website.
+const safeCallback = (value: string | null) =>
+  value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
+
 function SignInForm() {
   const router = useRouter();
+  const callbackUrl = safeCallback(useSearchParams().get("callbackUrl"));
   const [loading, setLoading] = useState<boolean>(false);
   const { toast } = useToast();
   const form = useForm<z.infer<typeof signInSchema>>({
@@ -51,14 +56,15 @@ function SignInForm() {
     }
 
     setLoading(false);
-    if (result?.url) {
-      router.replace("/");
+    if (result?.ok && !result.error) {
+      router.replace(callbackUrl);
+      router.refresh();
     }
   };
 
   const handleGoogleSignIn = async () => {
     await signIn("google", {
-      callbackUrl: "/",
+      callbackUrl,
       redirect: true,
     });
   };
@@ -237,4 +243,11 @@ function SignInForm() {
   );
 }
 
-export default SignInForm;
+// useSearchParams needs a Suspense boundary so the page can still be prerendered.
+export default function SignInPage() {
+  return (
+    <Suspense>
+      <SignInForm />
+    </Suspense>
+  );
+}

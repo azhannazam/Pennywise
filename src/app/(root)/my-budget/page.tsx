@@ -214,12 +214,107 @@ const CreateCard = ({ fetchUserBudgets }: { fetchUserBudgets: () => void }) => {
 };
 
 
+// Dialog to change one category's monthly limit. It keeps its own input state, so a
+// value typed for one category never carries over to another.
+const EditLimitDialog = ({
+  budget,
+  onSaved,
+}: {
+  budget: Budget;
+  onSaved: () => void;
+}) => {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState<string>(String(budget.limit));
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    const value = Number(limit);
+    if (!Number.isFinite(value) || value <= 0) {
+      toast({ title: "Invalid limit", description: "Enter an amount greater than 0.", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await axios.put<ApiResponse>("/api/budget/reset-budget", {
+        category: budget.name,
+        limit: value,
+      });
+      toast({ title: "Limit updated", description: response.data.message });
+      setOpen(false);
+      onSaved();
+    } catch (error) {
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast({
+        title: "Update failed",
+        description: axiosError.response?.data.message || "Error updating the limit",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setLimit(String(budget.limit));
+      }}
+    >
+      <DialogTrigger asChild>
+        <button aria-label={`Edit ${budget.name} limit`} className="hover:text-blue-700 transition-transform hover:scale-110">
+          <FiEdit3 size={20} />
+        </button>
+      </DialogTrigger>
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-2xl font-bold text-blue-600 dark:text-blue-400">Edit Budget Limit</DialogTitle>
+          <DialogDescription>
+            Change the monthly limit for this category. Spending is counted per month automatically.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div>
+            <p className="mb-2"><b>Category: </b><span className="font-semibold">{budget.name}</span></p>
+            <p className="mb-2"><b>Spent this month: </b><span className="font-semibold">${budget.spent.toFixed(2)}</span></p>
+            <p><b>Current limit: </b><span className="font-semibold">${budget.limit.toFixed(2)}</span></p>
+          </div>
+          <div className="w-full flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
+            <Label htmlFor={`limit-${budget._id}`} className="flex-shrink-0 text-gray-700 dark:text-gray-300">
+              New limit
+            </Label>
+            <Input
+              id={`limit-${budget._id}`}
+              type="number"
+              min={1}
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+              className="flex-grow bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white"
+            />
+          </div>
+        </div>
+        <DialogFooter className="pt-4">
+          <Button
+            onClick={save}
+            disabled={saving}
+            className="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-lg"
+          >
+            {saving ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>) : "Save Limit"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+const toMonthParam = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
 const MyBudget = () => {
   const [budgetCategories, setBudgetCategories] = useState<BudgetCategoriesResponse | null>(null);
   const { data: session } = useSession();
-  const user: User = session?.user;
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [newLimit, setNewLimit] = useState<number | null>(null);
   const { toast } = useToast();
   const [loading, setLoading] = useState<boolean>(false);
 
@@ -239,28 +334,31 @@ const MyBudget = () => {
 
   // Function to navigate months
   const navigateMonth = (direction: 'prev' | 'next') => {
-    setCurrentDate(prevDate => {
-      const newDate = new Date(prevDate);
-      newDate.setMonth(prevDate.getMonth() + (direction === 'next' ? 1 : -1));
-      return newDate;
-    });
-    // You might want to refetch budgets based on the new month here
-    // For now, we'll assume budgets are general and not month-specific unless backend supports it
-    // If backend supports month-specific budgets, pass currentDate to fetchUserBudgets
+    // Always step from the 1st so e.g. 31 Jan -> Feb doesn't skip to March.
+    setCurrentDate(prevDate =>
+      new Date(prevDate.getFullYear(), prevDate.getMonth() + (direction === 'next' ? 1 : -1), 1)
+    );
   };
+  const monthParam = toMonthParam(currentDate);
 
   const fetchUserBudgets = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await axios.get<ApiResponse>("/api/budget/get-budget");
+      const response = await axios.get<ApiResponse>("/api/budget/get-budget", {
+        params: { month: monthParam },
+      });
       if (response.data.success) {
         setBudgetCategories(response.data.data as BudgetCategoriesResponse);
       } else {
-        console.log(response.data.message);
-        setBudgetCategories(null); // Clear categories on error/no success
+        setBudgetCategories(null);
       }
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
+      // 404 just means no budget has been created yet: show the empty state, not an error.
+      if (axiosError.response?.status === 404) {
+        setBudgetCategories({ _id: "", categories: [] });
+        return;
+      }
       let errorMessage =
         axiosError.response?.data.message ??
         "Error while fetching user budgets.";
@@ -273,7 +371,7 @@ const MyBudget = () => {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, monthParam]);
 
   useEffect(() => {
     if (session) {
@@ -287,7 +385,7 @@ const MyBudget = () => {
   ) => {
     try {
       const response = await axios.delete(
-        `/api/budget/delete-budget/${budgetId}?name=${categoryName}`
+        `/api/budget/delete-budget/${budgetId}?name=${encodeURIComponent(categoryName)}`
       );
       if (response.data.success) {
         toast({
@@ -304,53 +402,12 @@ const MyBudget = () => {
         });
       }
     } catch (error) {
-      console.error("Error deleting category:", error);
+      const axiosError = error as AxiosError<ApiResponse>;
       toast({
         title: "Error",
-        description: "An unexpected error occurred while deleting.",
+        description: axiosError.response?.data.message || "An unexpected error occurred while deleting.",
         variant: "destructive",
       });
-    }
-  };
-
-  const handleResetCategory = async (category: string, currentLimit: number) => {
-    setIsSubmitting(true);
-    // Use newLimit if set, otherwise use the current budget's limit as default
-    const limitToUse = newLimit !== null ? newLimit : currentLimit;
-
-    try {
-      const response = await axios.put<ApiResponse>(
-        "/api/budget/reset-budget",
-        {
-          category,
-          limit: limitToUse, // Pass the updated limit
-        }
-      );
-
-      toast({
-        title: response.data.success ? "Category Reset" : "Error",
-        description: response.data.message,
-        variant: response.data.success ? "default" : "destructive",
-      });
-
-      if (response.data.success) {
-        fetchUserBudgets(); // Refresh budget data
-      }
-
-      setIsSubmitting(false);
-      setNewLimit(null); // Clear newLimit state after reset
-    } catch (error) {
-      const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message || "Error resetting category";
-
-      toast({
-        title: "Reset Failed",
-        description: errorMessage,
-        variant: "destructive",
-      });
-
-      setIsSubmitting(false);
     }
   };
 
@@ -481,9 +538,9 @@ const MyBudget = () => {
             <thead className="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-300 sticky top-0 z-10">
               <tr>
                 <th scope="col" className="px-6 py-3">Category</th>
-                <th scope="col" className="px-6 py-3">Spent</th>
+                <th scope="col" className="px-6 py-3">Spent this month</th>
                 <th scope="col" className="px-6 py-3">Limit</th>
-                <th scope="col" className="px-6 py-3">Edit</th>
+                <th scope="col" className="px-6 py-3">Edit limit</th>
                 <th scope="col" className="px-6 py-3">Delete</th>
               </tr>
             </thead>
@@ -505,61 +562,14 @@ const MyBudget = () => {
                     <td className="px-6 py-4">${budget.spent.toFixed(2)}</td>
                     <td className="px-6 py-4">${budget.limit.toFixed(2)}</td>
                     <td className="px-6 py-4 text-blue-500">
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <FiEdit3 className="cursor-pointer hover:text-blue-700 transition-transform transform hover:scale-110" size={20} />
-                        </DialogTrigger>
-                        <DialogContent className="w-full rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-2xl">
-                          <DialogHeader>
-                            <DialogTitle className="text-2xl font-bold text-blue-600 dark:text-blue-400">Reset Budget Details</DialogTitle>
-                            <DialogDescription>
-                              By clicking the reset button, this budget category will be reset, and previous data will be cleared.
-                            </DialogDescription>
-                          </DialogHeader>
-                          <div className="grid gap-4 py-4">
-                            <div>
-                              <p className="mb-2"><b>Budget Category : </b> <span className="font-semibold">{budget.name}</span></p>
-                              <p className="mb-2"><b>Budget Spent : </b> <span className="font-semibold">${budget.spent.toFixed(2)}</span></p>
-                              <p><b>Budget Limit : </b> <span className="font-semibold">${budget.limit.toFixed(2)}</span></p>
-                            </div>
-                            <div className="w-full flex items-center gap-5">
-                              <Label htmlFor="amount" className="text-right flex-shrink-0 text-gray-700 dark:text-gray-300">
-                                New Budget Amount :
-                              </Label>
-                              <Input
-                                type="number"
-                                defaultValue={budget.limit}
-                                onChange={(e) => setNewLimit(Number(e.target.value))}
-                                className="flex-grow bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white"
-                              />
-                            </div>
-                          </div>
-                          <DialogFooter className="pt-4">
-                            <Button
-                              onClick={() => handleResetCategory(budget.name, budget.limit)}
-                              disabled={isSubmitting}
-                              className="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white font-semibold py-2 rounded-lg transition-colors duration-200"
-                            >
-                              {isSubmitting ? (
-                                <>
-                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                  Resetting...
-                                </>
-                              ) : (
-                                "Reset Category"
-                              )}
-                            </Button>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
+                      <EditLimitDialog budget={budget} onSaved={fetchUserBudgets} />
                     </td>
                     <td className="px-6 py-4">
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <RiDeleteBin6Line
-                            className="text-red-500 cursor-pointer hover:text-red-700 transition-transform transform hover:scale-110"
-                            size={20}
-                          />
+                          <button aria-label={`Delete ${budget.name}`} className="text-red-500 hover:text-red-700 transition-transform hover:scale-110">
+                            <RiDeleteBin6Line size={20} />
+                          </button>
                         </AlertDialogTrigger>
                         <AlertDialogContent className="rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-2xl">
                           <AlertDialogHeader>

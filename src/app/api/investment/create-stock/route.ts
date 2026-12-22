@@ -37,13 +37,16 @@ export async function POST(req: Request) {
       }
   
       // Extract stock details from req.body
-      const { symbol, price, volume } = await req.json();
+      const body = await req.json();
+      const symbol = String(body.symbol ?? "").trim().toUpperCase();
+      const price = Number(body.price);
+      const volume = Number(body.volume);
   
-      if (!symbol || !price || !volume) {
+      if (!symbol || !(price > 0) || !(volume > 0)) {
         return new Response(
           JSON.stringify({
             success: false,
-            message: "symbol, price, and volume are required",
+            message: "Symbol, a price above 0 and a volume above 0 are required",
           }),
           { status: 400 }
         );

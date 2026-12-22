@@ -39,7 +39,7 @@ const MyProfile = () => {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [userDetails, setUserDetails] = useState<any>({});
-  const { data: session } = useSession();
+  const { data: session, update } = useSession();
   const user: User = session?.user;
 
   const form = useForm<z.infer<typeof accountSchema>>({
@@ -63,7 +63,17 @@ const MyProfile = () => {
     try {
       const response = await axios.get<ApiResponse>("/api/user");
       if (response.data.success) {
-        form.reset(response.data.data);
+        const details = response.data.data as {
+          fullName?: string;
+          username?: string;
+          monthlySalary?: number;
+        };
+        // Only put the editable fields into the form.
+        form.reset({
+          fullName: details.fullName ?? "",
+          username: details.username ?? "",
+          monthlySalary: details.monthlySalary ?? 0,
+        });
         setUserDetails(response.data.data);
       } else {
         console.log(response.data.message);
@@ -100,6 +110,11 @@ const MyProfile = () => {
         description: response.data.message,
       });
 
+      // Refresh the login session so the new username shows everywhere straight away.
+      if (data.username && data.username !== session?.user?.username) {
+        await update({ username: data.username });
+      }
+
       setIsSubmitting(false);
     } catch (error) {
       console.error("Error updating account details:", error);
@@ -132,6 +147,7 @@ const MyProfile = () => {
         title: "Success",
         description: response.data.message,
       });
+      passwordForm.reset();
 
       setIsSubmitting(false);
     } catch (error) {
@@ -301,7 +317,7 @@ const MyProfile = () => {
             <CardHeader>
               <CardTitle>Password</CardTitle>
               <CardDescription>
-                Change your password here. After saving, you will be logged out.
+                Change your password here.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">

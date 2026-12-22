@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     // Extract budget details from req.body
     const { goalAmount } = await req.json();
 
-    if (!goalAmount) {
+    if (!(Number(goalAmount) > 0)) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -94,19 +94,20 @@ export async function POST(req: Request) {
       // If no save goal exists, create a new one
       saveGoal = new SaveGoalModel({
         user: ownerId,
-        reason: "Your specified reason", // Replace with the actual reason if provided
         startDate,
         currentSave,
         goalAmount,
       });
     }
 
+    // Read isNew BEFORE saving: after save() it is always false.
+    const isNewGoal = saveGoal.isNew;
     await saveGoal.save();
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: saveGoal.isNew
+        message: isNewGoal
           ? "Saving Goal created successfully"
           : "Saving Goal updated successfully",
         data: saveGoal,

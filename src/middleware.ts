@@ -27,8 +27,13 @@ export async function middleware(request: NextRequest) {
 
   if (!token) {
     // Logged-out visitors land on the public landing page instead of a login wall.
-    const target = path === "/" ? "/home" : "/sign-in";
-    return NextResponse.redirect(new URL(target, request.url));
+    if (path === "/") {
+      return NextResponse.redirect(new URL("/home", request.url));
+    }
+    // Remember where the user was going, so sign-in can send them back there.
+    const signIn = new URL("/sign-in", request.url);
+    signIn.searchParams.set("callbackUrl", path + request.nextUrl.search);
+    return NextResponse.redirect(signIn);
   }
 
   return NextResponse.next();

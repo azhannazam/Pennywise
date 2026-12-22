@@ -92,6 +92,8 @@ const NewsImage = ({
 
 const MyInvestment = () => {
   const [investmentData, setInvestmentData] = useState<any>({});
+  // True when live market data is unavailable and the built-in sample is shown.
+  const [isSampleData, setIsSampleData] = useState(false);
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
@@ -113,29 +115,22 @@ const MyInvestment = () => {
     setLoading(true);
     try {
       const response = await axios.get<any>("/api/investment/market-trends");
-      if (response.data.success) {
-        const result = response.data.data;
-        if (result?.topGainers?.length > 0) {
-          setInvestmentData(result);
-        } else {
-          setInvestmentData(stockData);
-        }
+      const result = response.data?.data;
+      if (response.data.success && result?.topGainers?.length > 0) {
+        setInvestmentData(result);
+        setIsSampleData(false);
       } else {
-        toast({
-          title: "Error getting stock data",
-          description: response.data.message,
-        });
+        setInvestmentData(stockData);
+        setIsSampleData(true);
       }
-    } catch (error) {
-      const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message ??
-        "Error while fetching stock details";
-      toast({ description: errorMessage });
+    } catch {
+      // Free API limit reached or no key: show the labelled sample data instead.
+      setInvestmentData(stockData);
+      setIsSampleData(true);
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, []);
 
   const fetchUserStocks = useCallback(async () => {
     try {
@@ -195,6 +190,8 @@ const MyInvestment = () => {
 
       if (response.data.success) {
         fetchUserStocks();
+        fetchStockNews();
+        form.reset();
       }
 
       toast({
@@ -222,10 +219,11 @@ const MyInvestment = () => {
     }
   };
 
-  const handleDeleteStock = async (symbol: string) => {
+  const handleDeleteStock = async (symbol: string, id?: string) => {
     try {
       const response = await axios.delete(
-        `/api/investment/delete-stock/${symbol}`
+        `/api/investment/delete-stock/${encodeURIComponent(symbol)}`,
+        { params: id ? { id } : undefined }
       );
       if (response.data.success) {
         toast({
@@ -236,13 +234,18 @@ const MyInvestment = () => {
         fetchUserStocks();
       } else {
         toast({
-          title: "Error deleting Expense",
+          title: "Error deleting stock",
           description: response.data.message,
           variant: "destructive",
         });
       }
     } catch (error) {
-      console.error("Error deleting Stock", error);
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast({
+        title: "Error deleting stock",
+        description: axiosError.response?.data.message ?? "Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -259,6 +262,12 @@ const MyInvestment = () => {
     <div className="py-10 flex flex-col">
       <div className="px-10 xl:w-[1130px] gap-5 w-full flex flex-col xl:flex-row justify-between my-8">
         <div className="xl:w-1/2 border border-gray-600 px-5  w-full ">
+          {isSampleData && (
+            <p className="mt-4 rounded-md bg-amber-500/15 px-3 py-2 text-sm text-amber-400">
+              Live market data is unavailable right now (free API limit or missing key).
+              Showing sample data.
+            </p>
+          )}
           <MarketTrendChart investmentData={investmentData} />
         </div>
         <div className="xl:w-1/2 w-full">
@@ -475,9 +484,11 @@ const MyInvestment = () => {
                   </thead>
                   <tbody>
                     {loading ? (
-                      <div className="flex justify-center items-center mt-5">
-                        <Loader className="ml-48 h-4 w-4 animate-spin mx-auto" />
-                      </div>
+                      <tr>
+                        <td colSpan={5} className="py-6">
+                          <Loader className="h-4 w-4 animate-spin mx-auto" />
+                        </td>
+                      </tr>
                     ) : (
                       investmentData?.topGainers?.map(
                         (stock: any, index: number) => (
@@ -507,8 +518,12 @@ const MyInvestment = () => {
                                   </DialogHeader>
                                   <div className="flex flex-col gap-3 text-sm">
                                     <div className="flex gap-5">
+                                      <b>Change: </b>{" "}
+                                      <p>{stock?.change_amount ?? "—"} ({stock?.change_percentage ?? "—"})</p>
+                                    </div>
+                                    <div className="flex gap-5">
                                       <b>Stock Name: </b>{" "}
-                                      <p>{stock?.details?.Name}</p>
+                                      <p>{stock?.details?.Name ?? "—"}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock Symbol: </b>{" "}
@@ -542,7 +557,7 @@ const MyInvestment = () => {
                                       <b>Stock OfficialSite: </b>{" "}
                                       <a
                                         href={stock?.details?.OfficialSite}
-                                        target="blank"
+                                        target="_blank" rel="noopener noreferrer"
                                         className="underline text-blue-600"
                                       >
                                         Official Website
@@ -555,7 +570,7 @@ const MyInvestment = () => {
                             <td className="px-6 py-4 text-red-400">
                               <a
                                 href={`https://finance.yahoo.com/quote/${stock?.ticker}`}
-                                target="blank"
+                                target="_blank" rel="noopener noreferrer"
                               >
                                 Live
                               </a>
@@ -621,8 +636,12 @@ const MyInvestment = () => {
                                 </DialogHeader>
                                 <div className="flex flex-col gap-3 text-sm">
                                   <div className="flex gap-5">
-                                    <b>Stock Name: </b>{" "}
-                                    <p>{stock?.details?.Name}</p>
+                                    <b>Change: </b>{" "}
+                                      <p>{stock?.change_amount ?? "—"} ({stock?.change_percentage ?? "—"})</p>
+                                    </div>
+                                    <div className="flex gap-5">
+                                      <b>Stock Name: </b>{" "}
+                                    <p>{stock?.details?.Name ?? "—"}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock Symbol: </b>{" "}
@@ -656,7 +675,7 @@ const MyInvestment = () => {
                                     <b>Stock OfficialSite: </b>{" "}
                                     <a
                                       href={stock?.details?.OfficialSite}
-                                      target="blank"
+                                      target="_blank" rel="noopener noreferrer"
                                       className="underline text-blue-600"
                                     >
                                       Official Website
@@ -669,7 +688,7 @@ const MyInvestment = () => {
                           <td className="px-6 py-4 text-red-400">
                             <a
                               href={`https://finance.yahoo.com/quote/${stock?.ticker}`}
-                              target="blank"
+                              target="_blank" rel="noopener noreferrer"
                             >
                               Live
                             </a>
@@ -716,10 +735,9 @@ const MyInvestment = () => {
                           <td className="px-6 py-4 text-red-600">
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <RiDeleteBin6Line
-                                  className="text-red-500 cursor-pointer"
-                                  size={20}
-                                />
+                                <button aria-label={`Delete ${stock?.symbol}`} className="text-red-500">
+                                  <RiDeleteBin6Line size={20} />
+                                </button>
                               </AlertDialogTrigger>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
@@ -736,7 +754,7 @@ const MyInvestment = () => {
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                                   <AlertDialogAction
                                     onClick={() =>
-                                      handleDeleteStock(stock?.symbol)
+                                      handleDeleteStock(stock?.symbol, stock?._id)
                                     }
                                   >
                                     Delete
@@ -750,7 +768,7 @@ const MyInvestment = () => {
                     ) : (
                       <tr>
                         <td
-                          colSpan={3}
+                          colSpan={4}
                           className="px-6 py-4 text-center text-sm dark:text-gray-50"
                         >
                           Your Investment stock details display here. Add your

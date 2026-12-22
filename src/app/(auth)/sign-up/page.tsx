@@ -37,7 +37,7 @@ function SignUpForm() {
         title: "Success",
         description: response.data.message,
       });
-      router.replace(`/verify/${data.username}`);
+      router.replace(`/verify/${encodeURIComponent(data.username)}`);
     } catch (error) {
       console.error("Error during sign-up:", error);
       const axiosError = error as AxiosError<ApiResponse>;
@@ -148,6 +148,11 @@ function SignUpForm() {
                     <path d="M14 15H6a5 5 0 0 0-5 5 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 5 5 0 0 0-5-5zm8-4h-2.59l.3-.29a1 1 0 0 0-1.42-1.42l-2 2a1 1 0 0 0 0 1.42l2 2a1 1 0 0 0 1.42 0 1 1 0 0 0 0-1.42l-.3-.29H22a1 1 0 0 0 0-2z" />
                   </svg>
                 </div>
+                {form.formState.errors.fullName && (
+                  <p className="text-red-500 text-sm mt-1">
+                    {form.formState.errors.fullName.message}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="text-sm mb-2 block">Username</label>
@@ -170,9 +175,9 @@ function SignUpForm() {
                     <path d="M14 15H6a5 5 0 0 0-5 5 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 5 5 0 0 0-5-5zm8-4h-2.59l.3-.29a1 1 0 0 0-1.42-1.42l-2 2a1 1 0 0 0 0 1.42l2 2a1 1 0 0 0 1.42 0 1 1 0 0 0 0-1.42l-.3-.29H22a1 1 0 0 0 0-2z" />
                   </svg>
                 </div>
-                {form.formState.errors.fullName && (
+                {form.formState.errors.username && (
                   <p className="text-red-500 text-sm mt-1">
-                    {form.formState.errors.fullName.message}
+                    {form.formState.errors.username.message}
                   </p>
                 )}
               </div>

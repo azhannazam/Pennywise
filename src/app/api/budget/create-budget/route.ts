@@ -1,109 +1,57 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import dbConnect from "@/lib/dbConnect";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "../../auth/[...nextauth]/options";
-import mongoose from "mongoose";
-import UserModel from "@/model/User";
+import { json, requireUser } from "@/lib/apiAuth";
 import BudgetModel from "@/model/Budget";
+import { budgetSchema } from "@/schemas/budgetSchema";
 
-
+// POST /api/budget/create-budget  { name, limit }  — adds a budget category.
 export async function POST(req: Request) {
-  await dbConnect();
-
   try {
-    const session = await getServerSession(authOptions);
-    const _user: User = session?.user;
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
-    if (!session || !_user) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Not authenticated" }),
-        { status: 401 }
+    const parsed = budgetSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return json(
+        { success: false, message: parsed.error.issues[0].message },
+        400
       );
     }
+    const name = parsed.data.name.trim();
+    const { limit } = parsed.data;
 
-    const ownerId = new mongoose.Types.ObjectId(_user._id);
-
-    // Check if user exists and is verified
-    const user = await UserModel.findById({ _id: ownerId });
-    if (!user?.isVerified) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "User does not exist or is not verified",
-        }),
-        { status: 400 }
-      );
-    }
-
-    // Extract budget details from req.body
-    const { name, limit } = await req.json();
-
-    if (!name || !limit) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "Name and limit are required",
-        }),
-        { status: 400 }
-      );
-    }
-
-    // Get current month and year
-    const now = new Date();
-    const month = now.toLocaleString("default", { month: "long" });
-    const year = now.getFullYear();
-
-    // Check if budget for the current month and year already exists for the user
-    let budget = await BudgetModel.findOne({ user: ownerId });
+    let budget = await BudgetModel.findOne({ user: auth.userId });
 
     if (budget) {
-      // Check if the category name already exists
-      const categoryExists = budget.categories.some(
-        (category) => category.name === name
+      const exists = budget.categories.some(
+        (c) => c.name.toLowerCase() === name.toLowerCase()
       );
-
-      if (categoryExists) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: "Category with this name already exists for this month.",
-          }),
-          { status: 400 }
+      if (exists) {
+        return json(
+          { success: false, message: "A category with this name already exists." },
+          400
         );
       }
-
-      // Add new category to existing budget
       budget.categories.unshift({ name, limit, spent: 0 });
     } else {
-      // Create a new budget
+      const now = new Date();
       budget = new BudgetModel({
-        user: ownerId,
-        month,
-        year,
+        user: auth.userId,
+        month: now.toLocaleString("en-US", { month: "long" }),
+        year: now.getFullYear(),
         categories: [{ name, limit, spent: 0 }],
       });
     }
 
     await budget.save();
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Budget updated successfully",
-        budget,
-      }),
-      { status: 201 }
+    return json(
+      { success: true, message: "Budget category created", budget },
+      201
     );
   } catch (error) {
     console.error("Error creating budget:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Error creating budget",
-      }),
-      { status: 500 }
-    );
+    return json({ success: false, message: "Error creating budget" }, 500);
   }
 }

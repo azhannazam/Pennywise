@@ -1,84 +1,38 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import dbConnect from "@/lib/dbConnect";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/options";
-import mongoose from "mongoose";
-import UserModel from "@/model/User";
+import { json, requireUser } from "@/lib/apiAuth";
 import NotificationModel from "@/model/Notifications";
 
+// GET /api/notifications — budget-limit alerts from the last 30 days, newest first.
+// Returns { categories: [...] } so the header can list every alert (the old code
+// used findOne and only ever showed a single one).
+export async function GET() {
+  try {
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
-export async function GET(req: Request) {
-    await dbConnect();
-  
-    try {
-      const session = await getServerSession(authOptions);
-      const _user: User = session?.user;
-  
-      if (!session || !_user) {
-        return new Response(
-          JSON.stringify({ success: false, message: "Not authenticated" }),
-          { status: 401 }
-        );
-      }
-  
-      const ownerId = new mongoose.Types.ObjectId(_user._id);
-  
-      // Check if user exists and is verified
-      const user = await UserModel.findById(ownerId);
-      if (!user?.isVerified) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: "User does not exist or is not verified",
-          }),
-          { status: 400 }
-        );
-      }
-  
-      // Calculate the date for 30 days ago
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
- 
-      // Fetch notifications for the user
-      const notifications = await NotificationModel.findOne({
-        user: ownerId,
-        categories: {
-          $elemMatch: {
-            date: { $gte: thirtyDaysAgo }, // Match categories where 'date' is within the last 30 days
-          },
-        },
-      });
-  
-      // If no notifications found
-      if (!notifications) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: "No notifications found within the last 30 days",
-          }),
-          { status: 404 }
-        );
-      }
-  
-      // Return notifications
-      return new Response(
-        JSON.stringify({
-          success: true,
-          message: "Notifications fetched successfully",
-          data: notifications,
-        }),
-        { status: 200 }
-      );
-    } catch (error) {
-      console.error("Error fetching notifications:", error);
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "Error fetching notifications",
-        }),
-        { status: 500 }
-      );
-    }
+    const since = new Date(Date.now() - 30 * 86400000);
+    const docs = await NotificationModel.find({
+      user: auth.userId,
+      "categories.date": { $gte: since },
+    })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    const categories = docs
+      .flatMap((d) => d.categories)
+      .filter((c) => new Date(c.date) >= since)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    return json({
+      success: true,
+      message: "Notifications fetched successfully",
+      data: { categories },
+    });
+  } catch (error) {
+    console.error("Error fetching notifications:", error);
+    return json({ success: false, message: "Error fetching notifications" }, 500);
   }
+}

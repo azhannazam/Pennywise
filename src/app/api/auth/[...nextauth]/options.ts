@@ -25,6 +25,19 @@ const generateRandomCode = (length: number): string => {
 };
 
 
+// Builds a valid, unused username from a Google email (e.g. "john.doe@x" -> "johndoe",
+// or "johndoe4821" if taken). The old code used the raw email prefix, which could
+// contain invalid characters or clash with an existing user and break the login.
+const uniqueUsernameFromEmail = async (email: string): Promise<string> => {
+  let base = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 14);
+  if (base.length < 2) base = "user";
+  let candidate = base;
+  for (let i = 0; i < 10 && (await UserModel.exists({ username: candidate })); i++) {
+    candidate = `${base}${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+  return candidate;
+};
+
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -73,7 +86,11 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user, account, profile }) {
+    async jwt({ token, user, account, profile, trigger, session }) {
+      // Profile page calls update({ username }) after a username change.
+      if (trigger === "update" && typeof session?.username === "string") {
+        token.username = session.username;
+      }
      // console.log('JWT Callback:', { token, user, account, profile });
       if (user) {
         token._id = user._id?.toString();
@@ -95,15 +112,12 @@ export const authOptions: NextAuthOptions = {
 
           const newUser = new UserModel({
             fullName: profile.name,
-            username: profile.email? profile.email.split("@")[0] : "", // or another unique username logic
+            username: await uniqueUsernameFromEmail(profile.email ?? ""),
             email: profile.email,
             password: hashedPassword,
             verifyCode: randomVerifyCode,
             verifyCodeExpiry: verifyCodeExpiry,
             isVerified: true,
-            threads: [],
-            followers: [],
-            following: [],
           });
 
           existingUser = await newUser.save();
