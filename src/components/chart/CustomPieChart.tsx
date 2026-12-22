@@ -19,11 +19,10 @@ import {
 } from "../ui/select";
 import { months } from "@/constants";
 import { Panel } from "../layout/Page";
+import { CATEGORY_COLORS, sortByName } from "@/lib/chartColors";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 
-// Ten distinct colours, so categories don't share a colour until there are more than ten.
-const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#A78BFA", "#F472B6", "#22D3EE", "#A3E635", "#F87171", "#94A3B8"];
 
 const PieChartCom: React.FC<{ data: any[] }> = ({ data }) => {
   return (
@@ -40,7 +39,7 @@ const PieChartCom: React.FC<{ data: any[] }> = ({ data }) => {
           dataKey="value"
         >
           {data.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+            <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
           ))}
         </Pie>
         <Tooltip contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--popover-foreground))" }} />
@@ -64,7 +63,7 @@ const CustomPieChart: React.FC = () => {
       );
       if (response.data.success) {
         setTotalExpense(response.data.data?.totalExpense);
-        setData(response.data.data?.chartData);
+        setData(sortByName(response.data.data?.chartData));
       } else {
         console.log(response.data.message);
       }

@@ -15,7 +15,7 @@ const Sidebar = () => {
   
 
   return (
-    <aside className="hidden h-full lg:block shrink-0 bg-slate-50 dark:bg-gray-950 border-r p-4 w-64">
+    <aside className="hidden h-full lg:block shrink-0 bg-background border-r p-4 w-64">
       <nav className="space-y-1.5">
         {sidebarLinks.map((item) => {
           const isActive =

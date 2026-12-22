@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader, Pager, Panel, tableStyles } from "@/components/layout/Page";
 import {
   Dialog,
@@ -524,6 +524,9 @@ const MyInvestment = () => {
             <TabsTrigger value="topLosers">Top losers</TabsTrigger>
             <TabsTrigger value="yourStock">Your stocks</TabsTrigger>
           </TabsList>
+          <p className="sm:hidden text-xs text-muted-foreground pb-2">
+            Swipe the table sideways to see Details and Delete.
+          </p>
           <TabsContent value="topGainers">
             <MarketTable rows={investmentData?.topGainers} loading={loading} />
           </TabsContent>
@@ -551,7 +554,7 @@ const MyInvestment = () => {
                           <td className={`${tableStyles.td} py-1.5 text-right`}>
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon" aria-label={`Delete ${stock?.symbol}`} className="text-red-500 hover:bg-red-500/10 hover:text-red-500">
+                                <Button variant="destructive-ghost" size="icon" aria-label={`Delete ${stock?.symbol}`}>
                                   <RiDeleteBin6Line size={18} />
                                 </Button>
                               </AlertDialogTrigger>
@@ -568,7 +571,7 @@ const MyInvestment = () => {
                                 <AlertDialogFooter className="gap-2">
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                                   <AlertDialogAction
-                                    className="bg-red-600 text-white hover:bg-red-700"
+                                    className={buttonVariants({ variant: "destructive" })}
                                     onClick={() =>
                                       handleDeleteStock(stock?.symbol, stock?._id)
                                     }

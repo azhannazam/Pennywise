@@ -55,6 +55,7 @@ const Home = () => {
   const [goalInput, setGoalInput] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingRest, setLoadingReset] = useState<boolean>(false);
+  const [goalDialogOpen, setGoalDialogOpen] = useState<boolean>(false);
   const [range, setRange] = useState<string>("last 30 days");
   const [rangeBar, setRangeBar] = useState<string>("last 6 months");
   const { toast } = useToast();
@@ -158,6 +159,7 @@ const Home = () => {
           variant: "default",
         });
         fetchSavingGoal();
+        setGoalDialogOpen(false);
       } else {
         toast({
           title: "Failed",
@@ -189,6 +191,7 @@ const Home = () => {
           variant: "default",
         });
         fetchSavingGoal();
+        setGoalDialogOpen(false);
       } else {
         toast({
           title: "Failed",
@@ -261,7 +264,7 @@ const Home = () => {
           <CardHeader className="space-y-2 p-4 pb-2 sm:p-5 sm:pb-2">
             <div className="flex items-center justify-between">
               <CardDescription className="text-sm">Savings goal</CardDescription>
-              <Dialog>
+              <Dialog open={goalDialogOpen} onOpenChange={setGoalDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm">
                     {goalAmount > 0 ? "Edit Goals" : "Create Goals"}
@@ -295,7 +298,7 @@ const Home = () => {
                         onClick={handleResetGoal}
                         disabled={loadingRest}
                         variant="outline"
-                        className="text-red-500 hover:bg-red-500/10 hover:text-red-500"
+                        className="text-red-500 hover:bg-red-500/10 hover:text-red-500 border-red-500/40"
                       >
                         Reset
                       </Button>

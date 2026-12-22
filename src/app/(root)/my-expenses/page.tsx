@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader, Pager, Panel, tableStyles } from "@/components/layout/Page";
 import { Input } from "@/components/ui/input";
 import {
@@ -576,7 +576,7 @@ const Expenses = () => {
                       />
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label="Delete expense" className="text-red-500 hover:bg-red-500/10 hover:text-red-500">
+                          <Button variant="destructive-ghost" size="icon" aria-label="Delete expense">
                             <RiDeleteBin6Line size={18} />
                           </Button>
                         </AlertDialogTrigger>
@@ -595,7 +595,7 @@ const Expenses = () => {
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => handleDeleteExpense(expense?._id)}
-                              className="bg-red-600 text-white hover:bg-red-700"
+                              className={buttonVariants({ variant: "destructive" })}
                             >
                               Delete
                             </AlertDialogAction>

@@ -113,7 +113,7 @@ const Header = () => {
   return (
     <div>
       {/* Header */}
-      <header className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-gray-950 px-3 py-3 sm:p-4 border-b">
+      <header className="flex items-center justify-between gap-2 bg-background px-3 py-3 sm:p-4 border-b">
         {/* Left side: Logo and name */}
         <Link href="/" className="flex items-center space-x-3 min-w-0">
           <Image
@@ -123,7 +123,7 @@ const Header = () => {
             alt="Pennywise logo"
             className="h-10 w-10 sm:h-12 sm:w-12"
           />
-          <h1 className="text-gray-600 dark:text-gray-200 text-xl font-bold">
+          <h1 className="text-foreground text-xl font-bold">
            Pennywise
           </h1>
         </Link>
@@ -132,11 +132,14 @@ const Header = () => {
         <div className="flex items-center shrink-0">
           <Popover>
             <PopoverTrigger asChild>
-              <button className="mr-3">
-                <MdOutlineNotificationsActive size={30} />
+              <button
+                className="mr-2 rounded-lg p-1.5 text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Notifications"
+              >
+                <MdOutlineNotificationsActive size={28} />
               </button>
             </PopoverTrigger>
-            <PopoverContent className="w-80 max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto">
+            <PopoverContent align="end" collisionPadding={12} className="w-80 max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto">
               <div className="grid gap-4">
                 <div className="space-y-2">
                   <h4 className="font-medium leading-none">Notifications</h4>
@@ -149,7 +152,7 @@ const Header = () => {
                     userNotifications.categories.map((notifciation: any) => (
                       <div
                         key={notifciation?._id}
-                        className="pt-1 pb-4 border-b border-slate-400"
+                        className="pt-1 pb-4 border-b"
                       >
                         <p>Budget limit of {notifciation?.name} been reached</p>
                         <div className="flex justify-between">
@@ -161,7 +164,7 @@ const Header = () => {
                       </div>
                     ))
                   ) : (
-                    <div className="pt-1 pb-4 border-b border-slate-400">
+                    <div className="pt-1 pb-4 border-b">
                       No notifications Available on budget
                     </div>
                   )}
@@ -171,7 +174,7 @@ const Header = () => {
                         <Link
                           href={data?.route}
                           key={index}
-                          className="pt-1 pb-4 border-b border-slate-400"
+                          className="pt-1 pb-4 border-b"
                         >
                           Add new {data.name} details
                         </Link>
@@ -185,46 +188,51 @@ const Header = () => {
           </Popover>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-blue-500 shadow-lg">
+              <button aria-label="Account menu" className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-primary shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                 <Image
                   src={userDetails?.avatar || "/ava1.webp"} // replace with your image path
-                  alt="User Avatar"
+                  alt=""
                   width={64}
                   height={64}
                   className="w-10 h-10 sm:w-12 sm:h-12 object-cover"
                 />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56">
+            <DropdownMenuContent align="end" collisionPadding={12} className="w-56">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem>
-                  <User2 className="mr-2 h-4 w-4" />
-                  <Link className="cursor-pointer" href="/my-profile">Profile</Link>
+                {/* asChild: the whole row is the link, and Enter opens it. */}
+                <DropdownMenuItem asChild className="cursor-pointer">
+                  <Link href="/my-profile">
+                    <User2 className="mr-2 h-4 w-4" />
+                    Profile
+                  </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <MdOutlineFeaturedPlayList className="mr-2 h-4 w-4" />
-                  <Link className="cursor-pointer" href="/my-feedback">AI Feedback</Link>
+                <DropdownMenuItem asChild className="cursor-pointer">
+                  <Link href="/my-feedback">
+                    <MdOutlineFeaturedPlayList className="mr-2 h-4 w-4" />
+                    AI Feedback
+                  </Link>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleSignOut}>
-                <LogOut className="mr-2 h-4 w-4 cursor-pointer" />
-                <span className="cursor-pointer">Log out</span>
+              <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer">
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Sheet>
             <SheetTrigger asChild>
               <button
-                className="lg:hidden ml-2 p-2 rounded-lg text-gray-700 dark:text-gray-100 hover:bg-slate-200 dark:hover:bg-slate-700"
+                className="lg:hidden ml-2 p-2 rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Open menu"
               >
                 <Menu className="h-7 w-7" />
               </button>
             </SheetTrigger>
-            <SheetContent className="w-72 max-w-[85vw] p-4 dark:text-gray-100 bg-slate-100 dark:bg-gray-950 text-gray-800">
+            <SheetContent className="w-72 max-w-[85vw] p-4 bg-background text-foreground">
               <SheetHeader>
                 <SheetTitle>Menu</SheetTitle>
               </SheetHeader>

@@ -224,8 +224,8 @@ const MyProfile = () => {
         </TabsList>
         <TabsContent value="account">
           <Card>
-            <CardHeader>
-              <CardTitle>Account</CardTitle>
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="text-lg">Account</CardTitle>
               <CardDescription>
                 Make changes to your account here. Click save when you are done.
               </CardDescription>
@@ -237,23 +237,27 @@ const MyProfile = () => {
                   height={64}
                   className="w-24 h-24 object-cover rounded-full"
                 />
-                <label
-                  htmlFor="avatarUpload"
-                  className="absolute bottom-0 right-0 cursor-pointer rounded-full border bg-primary p-2 text-primary-foreground shadow hover:bg-primary/90"
-                >
-                  <Edit className="w-4 h-4" />
-                </label>
+                {/* The file input is visually hidden but still reachable with Tab;
+                    the round label shows a focus ring when it has focus. */}
                 <input
                   type="file"
                   id="avatarUpload"
-                  className="hidden"
-                  accept="image/*"
+                  className="peer sr-only"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  aria-label="Change profile picture"
                   onChange={onAvatarChange}
                 />
+                <label
+                  htmlFor="avatarUpload"
+                  title="Change profile picture"
+                  className="absolute bottom-0 right-0 cursor-pointer rounded-full border bg-primary p-2 text-primary-foreground shadow hover:bg-primary/90 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
+                >
+                  <Edit className="w-4 h-4" />
+                </label>
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-2 p-4 pt-0 sm:p-6 sm:pt-0">
               <Form {...form}>
                 <form
                   onSubmit={form.handleSubmit(onSubmit)}
@@ -316,13 +320,13 @@ const MyProfile = () => {
         </TabsContent>
         <TabsContent value="password">
           <Card>
-            <CardHeader>
-              <CardTitle>Password</CardTitle>
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="text-lg">Password</CardTitle>
               <CardDescription>
                 Change your password here.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-6 p-4 pt-0 sm:p-6 sm:pt-0">
               <Form {...passwordForm}>
                 <form
                   onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}

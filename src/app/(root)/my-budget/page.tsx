@@ -2,7 +2,8 @@
 
 import BudgetCard from "@/components/BudgetCard";
 import { PageHeader, Panel, Stat, tableStyles } from "@/components/layout/Page";
-import { Button } from "@/components/ui/button";
+import { CATEGORY_COLORS, sortByName } from "@/lib/chartColors";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { FiEdit3 } from "react-icons/fi";
 import {
   Dialog,
@@ -64,21 +65,6 @@ interface BudgetCategoriesResponse {
   // Add other properties if they exist
 }
 
-// Colors for the Pie Chart slices - Enhanced Palette
-const PIE_CHART_COLORS = [
-  '#8884d8', // Indigo
-  '#82ca9d', // Green
-  '#ffc658', // Yellow
-  '#ff7300', // Orange
-  '#00C49F', // Teal
-  '#FFBB28', // Gold
-  '#FF8042', // Coral
-  '#0088FE', // Blue
-  '#B065E6', // Light Purple
-  '#66D9EF', // Light Blue
-  '#A6E22E', // Lime Green
-  '#FD971F', // Dark Orange
-];
 
 // CreateCard component (reverted to original structure, but with enhanced styling)
 const CreateCard = ({ fetchUserBudgets }: { fetchUserBudgets: () => void }) => {
@@ -145,7 +131,7 @@ const CreateCard = ({ fetchUserBudgets }: { fetchUserBudgets: () => void }) => {
       <DialogContent className="w-[calc(100%-2rem)] max-w-md">
         <DialogHeader>
           <DialogTitle className="text-xl">Create New Budget</DialogTitle>
-          <DialogDescription className="text-gray-600 dark:text-gray-400">
+          <DialogDescription>
             By creating a new budget, you&apos;re setting a new category for your expenses.
           </DialogDescription>
         </DialogHeader>
@@ -320,10 +306,11 @@ const MyBudget = () => {
   const totalRemaining = totalBudgetLimit - totalSpent;
 
   // Data for the Pie Chart
-  const pieChartData = budgetCategories?.categories?.map(budget => ({
+  // Sorted by name so each category keeps the same colour as on the dashboard.
+  const pieChartData = sortByName(budgetCategories?.categories?.map(budget => ({
     name: budget.name,
     value: budget.limit, // Using limit for distribution
-  })) || [];
+  })));
 
   // Function to navigate months
   const navigateMonth = (direction: 'prev' | 'next') => {
@@ -474,7 +461,6 @@ const MyBudget = () => {
                     outerRadius="70%"
                     innerRadius="42%" // Donut chart effect
                     paddingAngle={5} // Space between slices
-                    fill="#8884d8"
                     dataKey="value"
                     labelLine={false}
                     // Only the percentage on the slice: the legend below names each
@@ -482,7 +468,7 @@ const MyBudget = () => {
                     label={({ percent }) => `${((percent ?? 0) * 100).toFixed(0)}%`}
                   >
                     {pieChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={PIE_CHART_COLORS[index % PIE_CHART_COLORS.length]} />
+                      <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip
@@ -499,6 +485,9 @@ const MyBudget = () => {
 
 
         <Panel className="mt-6" title="Budget details">
+        <p className="sm:hidden text-xs text-muted-foreground pb-2">
+          Swipe the table sideways to see Edit and Delete.
+        </p>
         <div className={tableStyles.wrapper}>
           <table className={`${tableStyles.table} min-w-[520px]`}>
             <thead className={tableStyles.head}>
@@ -528,7 +517,7 @@ const MyBudget = () => {
                       <EditLimitDialog budget={budget} onSaved={fetchUserBudgets} />
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label={`Delete ${budget.name}`} className="text-red-500 hover:bg-red-500/10 hover:text-red-500">
+                          <Button variant="destructive-ghost" size="icon" aria-label={`Delete ${budget.name}`}>
                             <RiDeleteBin6Line size={18} />
                           </Button>
                         </AlertDialogTrigger>
@@ -548,7 +537,7 @@ const MyBudget = () => {
                                   budget.name
                                 )
                               }
-                              className="bg-red-600 text-white hover:bg-red-700"
+                              className={buttonVariants({ variant: "destructive" })}
                             >
                               Delete
                             </AlertDialogAction>

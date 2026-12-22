@@ -98,16 +98,20 @@ const MarketLineChart: React.FC<{
       <LineChart data={data}>
         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
         <XAxis dataKey="name" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
-        <YAxis tickFormatter={formatYAxisTick} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
+        {/* Volume (millions) and price (dollars) differ hugely, so each has its own axis. */}
+        <YAxis yAxisId="volume" tickFormatter={formatYAxisTick} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
+        <YAxis yAxisId="price" orientation="right" tickFormatter={(v) => `$${v}`} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
         <Tooltip content={CustomTooltip} />
         <Legend />
         <Line
+          yAxisId="price"
           type="monotone"
           dataKey="price"
           stroke="#3b82f6"
-          activeDot={{ r: 8 }}
+          strokeWidth={2}
+          activeDot={{ r: 6 }}
         />
-        <Line type="monotone" dataKey="volume" stroke="#22c55e" />
+        <Line yAxisId="volume" type="monotone" dataKey="volume" stroke="#94a3b8" />
       </LineChart>
     </ResponsiveContainer>
   );
