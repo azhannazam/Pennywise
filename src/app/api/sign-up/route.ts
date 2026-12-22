@@ -1,109 +1,101 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
-import { badJson, readJson } from "@/lib/apiAuth";
 
+import { badJson, json, readJson } from "@/lib/apiAuth";
 import { sendVerificationEmail } from "@/helpers/sendVerificationEmail";
 import dbConnect from "@/lib/dbConnect";
 import UserModel from "@/model/User";
-import bcrypt from "bcryptjs";
 import { signUpSchema } from "@/schemas/signUpSchema";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+
+const CODE_LIFETIME_MS = 60 * 60 * 1000; // 1 hour
 
 export async function POST(request: Request) {
+  try {
     await dbConnect();
-    try {
-      const body = await readJson(request);
-      if (!body) return badJson();
-      const parsed = signUpSchema.safeParse(body);
-      if (!parsed.success) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: parsed.error.issues[0]?.message ?? "Invalid sign-up details",
-          }),
-          { status: 400 }
-        );
-      }
-      const { username, fullName, email, password } = parsed.data;
-  
-      const existingVerifiedUserByUsername = await UserModel.findOne({
-        username,
-        isVerified: true,
-      });
-  
-      if (existingVerifiedUserByUsername) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: "Username is already taken",
-          }),
-          { status: 400 }
-        );
-      }
-  
-      const existingUserByEmail = await UserModel.findOne({ email });
-      let verifyCode = Math.floor(1000000 + Math.random() * 9000000).toString();
-  
-      if (existingUserByEmail) {
-        if (existingUserByEmail.isVerified) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              message: "User already exists with this email",
-            }),
-            { status: 400 }
-          );
-        } else {
-          const hashedPassword = await bcrypt.hash(password, 10);
-          existingUserByEmail.password = hashedPassword;
-          existingUserByEmail.verifyCode = verifyCode;
-          existingUserByEmail.verifyCodeExpiry = new Date(Date.now() + 3600000);
-          await existingUserByEmail.save();
-        }
-      } else {
-        const hashedPassword = await bcrypt.hash(password, 10);
-        const expiryDate = new Date();
-        expiryDate.setHours(expiryDate.getHours() + 1);
-  
-        const newUser = new UserModel({
-          username,
-          email,
-          fullName,
-          password: hashedPassword,
-          verifyCode,
-          verifyCodeExpiry: expiryDate,
-          isVerified: false,
-        });
-  
-        await newUser.save();
-      }
-  
-      const emailResponse = await sendVerificationEmail(email, username, verifyCode);
-  
-      if (!emailResponse.success) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: emailResponse.message,
-          }),
-          { status: 500 }
-        );
-      }
-  
-      return new Response(
-        JSON.stringify({
-          success: true,
-          message: "User registered successfully. Please verify your account.",
-        }),
-        { status: 201 }
-      );
-    } catch (error) {
-      console.error("Error registering user:", error);
-      return new Response(
-        JSON.stringify({
+
+    const body = await readJson(request);
+    if (!body) return badJson();
+    const parsed = signUpSchema.safeParse(body);
+    if (!parsed.success) {
+      return json(
+        {
           success: false,
-          message: "Error registering user",
-        }),
-        { status: 500 }
+          message: parsed.error.issues[0]?.message ?? "Invalid sign-up details",
+        },
+        400
       );
     }
+    const { username, fullName, email, password } = parsed.data;
+    const now = new Date();
+
+    // Username held by someone else?
+    const byUsername = await UserModel.findOne({ username });
+    if (byUsername && byUsername.email !== email) {
+      const abandoned = !byUsername.isVerified && byUsername.verifyCodeExpiry < now;
+      if (!abandoned) {
+        return json({ success: false, message: "Username is already taken" }, 400);
+      }
+      // An unfinished sign-up whose code expired: free the username.
+      await UserModel.deleteOne({ _id: byUsername._id, isVerified: false });
+    }
+
+    const byEmail = await UserModel.findOne({ email });
+    if (byEmail?.isVerified) {
+      return json(
+        { success: false, message: "User already exists with this email" },
+        400
+      );
+    }
+
+    // Cryptographically random 7-digit code (the verify page has 7 boxes).
+    const verifyCode = crypto.randomInt(1000000, 10000000).toString();
+    const verifyCodeExpiry = new Date(now.getTime() + CODE_LIFETIME_MS);
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    if (byEmail) {
+      // Unverified account with this email: start the sign-up again with the new details.
+      byEmail.username = username;
+      byEmail.fullName = fullName;
+      byEmail.password = hashedPassword;
+      byEmail.verifyCode = verifyCode;
+      byEmail.verifyCodeExpiry = verifyCodeExpiry;
+      byEmail.verifyAttempts = 0;
+      await byEmail.save();
+    } else {
+      await UserModel.create({
+        username,
+        email,
+        fullName,
+        password: hashedPassword,
+        verifyCode,
+        verifyCodeExpiry,
+        isVerified: false,
+      });
+    }
+
+    const emailResponse = await sendVerificationEmail(email, username, verifyCode);
+    if (!emailResponse.success) {
+      return json({ success: false, message: emailResponse.message }, 500);
+    }
+
+    return json(
+      {
+        success: true,
+        message: "User registered successfully. Please verify your account.",
+      },
+      201
+    );
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      // Two sign-ups raced for the same username or email.
+      return json(
+        { success: false, message: "Username or email is already taken" },
+        400
+      );
+    }
+    console.error("Error registering user:", error);
+    return json({ success: false, message: "Error registering user" }, 500);
   }
+}

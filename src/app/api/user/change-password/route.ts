@@ -10,9 +10,8 @@ import UserModel from "@/model/User";
 import bcrypt from "bcryptjs";
 
 export async function PUT(req: Request) {
-    await dbConnect();
-  
     try {
+      await dbConnect();
       const session = await getServerSession(authOptions);
       const _user: User = session?.user;
   

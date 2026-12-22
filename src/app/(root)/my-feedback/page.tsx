@@ -27,6 +27,18 @@ import ReactMarkdown, { Components } from 'react-markdown';
 
 
 
+// "1234.5" -> "1,234.50 USD" (falls back to the plain number for unknown codes).
+const formatMoney = (value: number, currency?: string) => {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currency || "USD",
+    }).format(value ?? 0);
+  } catch {
+    return `${Number(value ?? 0).toFixed(2)} ${currency ?? ""}`.trim();
+  }
+};
+
 const MyFeedBack = () => {
   const [startDate, setStartDate] = useState<Date>();
   const [endDate, setEndDate] = useState<Date>();
@@ -63,7 +75,7 @@ const MyFeedBack = () => {
 
       setIsSubmitting(false);
     } catch (error) {
-      console.error("Error during expense creation:", error);
+      console.error("Error getting feedback:", error);
 
       const axiosError = error as AxiosError<ApiResponse>;
 
@@ -191,7 +203,7 @@ const MyFeedBack = () => {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Please wait
+                      Analysing... (up to a minute)
                     </>
                   ) : (
                     "Submit"
@@ -205,8 +217,14 @@ const MyFeedBack = () => {
       <div className="my-10 px-10">
         <div className="bg-gray-700 py-5 px-5 rounded-xl">
           <h1 className="text-gray-300 font-semibold">
-            Your Personalized Expense Feeback are here
+            Your Personalized Expense Feedback
           </h1>
+          {!feedback && !isSubmitting && (
+            <p className="text-gray-400 mt-2">
+              Pick a start and end date above, then press Submit. The AI looks at your
+              expenses in that period, your budget limits, salary and savings goal.
+            </p>
+          )}
 
           {feedback && (
             <>
@@ -215,9 +233,20 @@ const MyFeedBack = () => {
                   Income Overview:
                 </h2>
                 <ul className="list-disc list-inside text-gray-300">
-                  <li>Monthly Salary: {feedback.monthlySalary}</li>
-                  <li>Current Savings: {feedback.currentSave}</li>
-                  <li>Savings Goal: {feedback.goalAmount}</li>
+                  <li>
+                    Monthly Salary:{" "}
+                    {feedback.monthlySalary > 0
+                      ? formatMoney(feedback.monthlySalary, feedback.currency)
+                      : "not set (add it on the Profile page)"}
+                  </li>
+                  <li>Current Savings: {formatMoney(feedback.currentSave, feedback.currency)}</li>
+                  <li>
+                    Savings Goal:{" "}
+                    {feedback.goalAmount > 0
+                      ? formatMoney(feedback.goalAmount, feedback.currency)
+                      : "not set"}
+                  </li>
+                  <li>Total Spent: {formatMoney(feedback.totalSpent, feedback.currency)}</li>
                 </ul>
               </div>
               <div className="mt-4">
@@ -228,7 +257,7 @@ const MyFeedBack = () => {
                   {feedback?.expensesByCategory?.map(
                     (expense: any, index: number) => (
                       <li key={index}>
-                        {expense._id}: ${expense.totalAmount}
+                        {expense._id}: {formatMoney(expense.totalAmount, feedback.currency)}
                       </li>
                     )
                   )}

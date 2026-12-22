@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "db:fix-duplicates": "node scripts/fix-duplicates.mjs"
+    "db:fix-duplicates": "node scripts/fix-duplicates.mjs",
+    "check:ai": "node scripts/check-ai.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.17.1",

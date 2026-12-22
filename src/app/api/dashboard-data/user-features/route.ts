@@ -12,9 +12,8 @@ import StockModel from "@/model/Stock";
 import SaveGoalModel from "@/model/SaveGoal";
 
 export async function GET(req: Request) {
-    await dbConnect();
-  
     try {
+      await dbConnect();
       const session = await getServerSession(authOptions);
       const _user: User = session?.user;
   

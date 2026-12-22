@@ -1,5 +1,7 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
+// The AI can take a while to answer. Vercel's free plan allows up to 60 seconds.
+export const maxDuration = 60;
 
 // src/app/api/chatbot/route.ts
 // This file defines a server-side API endpoint for your chatbot.

@@ -10,9 +10,8 @@ import UserModel from "@/model/User";
 import StockModel from "@/model/Stock";
 
 export async function POST(req: Request) {
-    await dbConnect();
-  
     try {
+      await dbConnect();
       const session = await getServerSession(authOptions);
       const _user: User = session?.user;
   
