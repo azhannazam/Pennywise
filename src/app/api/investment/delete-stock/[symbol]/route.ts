@@ -7,13 +7,15 @@ import StockModel from "@/model/Stock";
 // DELETE /api/investment/delete-stock/:symbol  (also accepts ?id=<stock _id>)
 export async function DELETE(
   request: Request,
-  { params }: { params: { symbol: string } }
+  { params }: { params: Promise<{ symbol: string }> }
 ) {
+  // Next.js 15: route params arrive as a Promise.
+  const { symbol: rawSymbol } = await params;
   try {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    const symbol = decodeURIComponent(params.symbol);
+    const symbol = decodeURIComponent(rawSymbol);
     const id = new URL(request.url).searchParams.get("id");
 
     const userStocks = await StockModel.findOne({ user: auth.userId });

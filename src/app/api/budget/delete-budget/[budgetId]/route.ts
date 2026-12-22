@@ -8,8 +8,10 @@ import mongoose from "mongoose";
 // DELETE /api/budget/delete-budget/:budgetId?name=CategoryName — removes one category.
 export async function DELETE(
   request: Request,
-  { params }: { params: { budgetId: string } }
+  { params }: { params: Promise<{ budgetId: string }> }
 ) {
+  // Next.js 15: route params arrive as a Promise.
+  const { budgetId } = await params;
   try {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
@@ -18,13 +20,13 @@ export async function DELETE(
     if (!categoryName) {
       return json({ success: false, message: "Category name is required" }, 400);
     }
-    if (!mongoose.Types.ObjectId.isValid(params.budgetId)) {
+    if (!mongoose.Types.ObjectId.isValid(budgetId)) {
       return json({ success: false, message: "Budget not found" }, 404);
     }
 
     // Only match a budget that belongs to the logged-in user.
     const budget = await BudgetModel.findOne({
-      _id: params.budgetId,
+      _id: budgetId,
       user: auth.userId,
     });
     if (!budget) {

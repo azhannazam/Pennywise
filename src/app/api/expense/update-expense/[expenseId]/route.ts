@@ -10,18 +10,20 @@ import mongoose from "mongoose";
 // PUT /api/expense/update-expense/:expenseId  { description?, amount?, date?, category? }
 export async function PUT(
   request: Request,
-  { params }: { params: { expenseId: string } }
+  { params }: { params: Promise<{ expenseId: string }> }
 ) {
+  // Next.js 15: route params arrive as a Promise.
+  const { expenseId } = await params;
   try {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    if (!mongoose.Types.ObjectId.isValid(params.expenseId)) {
+    if (!mongoose.Types.ObjectId.isValid(expenseId)) {
       return json({ success: false, message: "Expense not found" }, 404);
     }
 
     const expense = await ExpenseModel.findOne({
-      _id: params.expenseId,
+      _id: expenseId,
       user: auth.userId,
     });
     if (!expense) {

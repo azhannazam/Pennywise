@@ -5,6 +5,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import mongoose from "mongoose";
 
 
 // Random values use crypto, not Math.random (which is predictable).
@@ -30,7 +31,7 @@ const dummyCompare = async (password: string) => {
  * of parallel guesses can't all be checked before the account locks.
  * Returns false when the account is locked.
  */
-const reserveLoginAttempt = async (userId: unknown): Promise<boolean> => {
+const reserveLoginAttempt = async (userId: mongoose.Types.ObjectId): Promise<boolean> => {
   const now = new Date();
   const reserved = await UserModel.findOneAndUpdate(
     {
@@ -58,7 +59,7 @@ const reserveLoginAttempt = async (userId: unknown): Promise<boolean> => {
   return false;
 };
 
-const lockedMessage = async (userId: unknown) => {
+const lockedMessage = async (userId: mongoose.Types.ObjectId) => {
   const fresh = await UserModel.findById(userId).select("lockUntil");
   const ms = fresh?.lockUntil ? fresh.lockUntil.getTime() - Date.now() : 0;
   const minutes = Math.max(1, Math.ceil(ms / 60000));
@@ -107,8 +108,8 @@ export const authOptions: NextAuthOptions = {
           throw new Error(INVALID_LOGIN);
         }
 
-        if (!(await reserveLoginAttempt(user._id))) {
-          throw new Error(await lockedMessage(user._id));
+        if (!(await reserveLoginAttempt(user._id as mongoose.Types.ObjectId))) {
+          throw new Error(await lockedMessage(user._id as mongoose.Types.ObjectId));
         }
 
         const isPasswordCorrect = user.password

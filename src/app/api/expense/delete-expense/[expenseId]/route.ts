@@ -9,19 +9,21 @@ import mongoose from "mongoose";
 // Budget spending is calculated from expenses, so nothing else needs updating.
 export async function DELETE(
   _request: Request,
-  { params }: { params: { expenseId: string } }
+  { params }: { params: Promise<{ expenseId: string }> }
 ) {
+  // Next.js 15: route params arrive as a Promise.
+  const { expenseId } = await params;
   try {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    if (!mongoose.Types.ObjectId.isValid(params.expenseId)) {
+    if (!mongoose.Types.ObjectId.isValid(expenseId)) {
       return json({ success: false, message: "Expense not found" }, 404);
     }
 
     // Only delete an expense that belongs to the logged-in user.
     const deleted = await ExpenseModel.findOneAndDelete({
-      _id: params.expenseId,
+      _id: expenseId,
       user: auth.userId,
     });
     if (!deleted) {

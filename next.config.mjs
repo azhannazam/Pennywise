@@ -1,4 +1,5 @@
-/** @type {import('next').NextConfig} */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Sent with every page and API response.
 const securityHeaders = [
@@ -13,7 +14,11 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+/** @type {import('next').NextConfig} */
 const nextConfig = {
+  // This folder is the project root (stops Next.js picking up an unrelated
+  // package-lock.json in a parent folder).
+  outputFileTracingRoot: path.dirname(fileURLToPath(import.meta.url)),
   // Don't advertise the framework in an "X-Powered-By" header.
   poweredByHeader: false,
   images: {
