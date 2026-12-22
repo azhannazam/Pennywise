@@ -1,3 +1,6 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import dbConnect from "@/lib/dbConnect";
 import BudgetModel from "@/model/Budget";

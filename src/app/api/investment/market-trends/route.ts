@@ -1,3 +1,6 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
 import dbConnect from "@/lib/dbConnect";
 import axios from "axios";
 import { getServerSession, User } from "next-auth";
@@ -5,7 +8,9 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import mongoose from "mongoose";
 import UserModel from "@/model/User";
 
-const ALPHA_VANTAGE_API_KEY = process.env.YOUR_API_KEY;
+// YOUR_API_KEY is the old name, kept so existing .env files keep working.
+const ALPHA_VANTAGE_API_KEY =
+  process.env.ALPHAVANTAGE_API_KEY || process.env.YOUR_API_KEY;
 const BASE_URL = "https://www.alphavantage.co/query";
 
 type TickerData = {

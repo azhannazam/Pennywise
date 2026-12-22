@@ -1,3 +1,6 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
 // src/app/api/chatbot/route.ts
 // This file defines a server-side API endpoint for your chatbot.
 // It now integrates a custom ML model for query classification

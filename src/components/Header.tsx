@@ -26,8 +26,6 @@ import {
 import { User2, CreditCard, Settings, Keyboard, LogOut } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { User } from "next-auth";
-import { getCurrentUser } from "@/lib/getCurrentUser";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 import { useToast } from "./ui/use-toast";

@@ -1,30 +1,42 @@
 import mongoose from "mongoose";
 
-type ConnectionObject = {
-  isConnected?: number;
+// Cache the connection across hot reloads (dev) and warm serverless invocations,
+// so concurrent requests share one connection instead of opening many.
+type MongooseCache = {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
 };
 
-const connection: ConnectionObject = {};
+const globalWithMongoose = globalThis as typeof globalThis & {
+  _mongooseCache?: MongooseCache;
+};
+
+const cache: MongooseCache =
+  globalWithMongoose._mongooseCache ??
+  (globalWithMongoose._mongooseCache = { conn: null, promise: null });
 
 async function dbConnect(): Promise<void> {
-  // Check if we have a connection to the database or if it's currently connecting
-  if (connection.isConnected) {
-    console.log("Already connected to the database");
+  if (cache.conn && mongoose.connection.readyState === 1) {
     return;
   }
 
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error("MONGODB_URI is not set. Add it to your .env file.");
+  }
+
+  if (!cache.promise) {
+    cache.promise = mongoose.connect(uri, { bufferCommands: false });
+  }
+
   try {
-    // Attempt to connect to the database
-    const db = await mongoose.connect(process.env.MONGODB_URI || "", {});
-
-    connection.isConnected = db.connections[0].readyState;
-
-    console.log("Database connected successfully");
+    cache.conn = await cache.promise;
   } catch (error) {
+    // Reset so the next request retries instead of reusing a failed attempt.
+    // Never exit the process: that would take the whole server down.
+    cache.promise = null;
     console.error("Database connection failed:", error);
-
-    // Graceful exit in case of a connection error
-    process.exit(1);
+    throw error;
   }
 }
 

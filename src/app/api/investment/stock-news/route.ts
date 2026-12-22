@@ -1,3 +1,6 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
 import { DefaultApi } from "finnhub-ts";
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";

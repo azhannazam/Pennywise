@@ -153,7 +153,7 @@ const CreateCard = ({ fetchUserBudgets }: { fetchUserBudgets: () => void }) => {
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold text-blue-600 dark:text-blue-400">Create New Budget</DialogTitle>
           <DialogDescription className="text-gray-600 dark:text-gray-400">
-            By creating a new budget, you're setting a new category for your expenses.
+            By creating a new budget, you&apos;re setting a new category for your expenses.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
@@ -426,7 +426,7 @@ const MyBudget = () => {
           {!loading && Array.isArray(budgetCategories?.categories) && budgetCategories.categories.length === 0 && (
             <div className="w-full text-center py-12 bg-gray-100 dark:bg-gray-800 rounded-lg shadow-inner text-gray-500 dark:text-gray-400">
               <p className="text-xl font-semibold">No Budget Categories available yet.</p>
-              <p className="text-lg mt-3">Click the "Create New Budget" card to get started!</p>
+              <p className="text-lg mt-3">Click the &quot;Create New Budget&quot; card to get started!</p>
             </div>
           )}
           {/* FIX: Changed conditional rendering to use Array.isArray */}

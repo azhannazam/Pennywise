@@ -39,7 +39,6 @@ import { ApiResponse } from "@/types/ApiResponse";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios, { AxiosError } from "axios";
 import { Loader, Loader2 } from "lucide-react";
-import Image from "next/image";
 import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { RiDeleteBin6Line } from "react-icons/ri";
@@ -62,6 +61,33 @@ const timeAgo = (timestamp: number) => {
     const days = Math.floor(differenceInSeconds / secondsInDay);
     return `${days} day${days !== 1 ? "s" : ""} ago`;
   }
+};
+
+// News images come from many different websites, which next/image would reject
+// (only whitelisted hosts are allowed) and crash the page. A plain <img> works for
+// any host; if the image is missing or fails to load, nothing is shown.
+const NewsImage = ({
+  src,
+  alt,
+  className,
+}: {
+  src?: string;
+  alt: string;
+  className?: string;
+}) => {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
 };
 
 const MyInvestment = () => {
@@ -336,12 +362,10 @@ const MyInvestment = () => {
                   <h2 className="text-lg font-semibold">
                     {newsItem?.headline}
                   </h2>
-                  <Image
+                  <NewsImage
                     src={newsItem?.image}
-                    alt="not available"
-                    width={50}
-                    height={50}
-                    className="w-20 h-16"
+                    alt={newsItem?.headline || "News image"}
+                    className="w-20 h-16 object-cover rounded-sm flex-shrink-0"
                   />
                 </div>
                 <div className="flex justify-between">
@@ -362,12 +386,10 @@ const MyInvestment = () => {
                         </DialogTitle>
                         <DialogDescription>
                           <div className="flex flex-col gap-5">
-                            <Image
+                            <NewsImage
                               src={newsItem?.image}
-                              alt="pic"
-                              width={100}
-                              height={100}
-                              className="w-full h-[180px] rounded-sm"
+                              alt={newsItem?.headline || "News image"}
+                              className="w-full h-[180px] object-cover rounded-sm"
                             />
                             <p>{newsItem?.summary}</p>
                           </div>
@@ -486,40 +508,40 @@ const MyInvestment = () => {
                                   <div className="flex flex-col gap-3 text-sm">
                                     <div className="flex gap-5">
                                       <b>Stock Name: </b>{" "}
-                                      <p>{stock?.details.Name}</p>
+                                      <p>{stock?.details?.Name}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock Symbol: </b>{" "}
-                                      <p>{stock?.details.Symbol}</p>
+                                      <p>{stock?.details?.Symbol}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock AssetType: </b>{" "}
-                                      <p>{stock?.details.AssetType}</p>
+                                      <p>{stock?.details?.AssetType}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock Industry: </b>{" "}
-                                      <p>{stock?.details.Industry}</p>
+                                      <p>{stock?.details?.Industry}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock County: </b>{" "}
-                                      <p>{stock?.details.Country}</p>
+                                      <p>{stock?.details?.Country}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock Currency: </b>{" "}
-                                      <p>{stock?.details.Currency}</p>
+                                      <p>{stock?.details?.Currency}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock Sector: </b>{" "}
-                                      <p>{stock?.details.Sector}</p>
+                                      <p>{stock?.details?.Sector}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock Address: </b>{" "}
-                                      <p>{stock?.details.Address}</p>
+                                      <p>{stock?.details?.Address}</p>
                                     </div>
                                     <div className="flex gap-5">
                                       <b>Stock OfficialSite: </b>{" "}
                                       <a
-                                        href={stock?.details.OfficialSite}
+                                        href={stock?.details?.OfficialSite}
                                         target="blank"
                                         className="underline text-blue-600"
                                       >
@@ -600,40 +622,40 @@ const MyInvestment = () => {
                                 <div className="flex flex-col gap-3 text-sm">
                                   <div className="flex gap-5">
                                     <b>Stock Name: </b>{" "}
-                                    <p>{stock?.details.Name}</p>
+                                    <p>{stock?.details?.Name}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock Symbol: </b>{" "}
-                                    <p>{stock?.details.Symbol}</p>
+                                    <p>{stock?.details?.Symbol}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock AssetType: </b>{" "}
-                                    <p>{stock?.details.AssetType}</p>
+                                    <p>{stock?.details?.AssetType}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock Industry: </b>{" "}
-                                    <p>{stock?.details.Industry}</p>
+                                    <p>{stock?.details?.Industry}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock County: </b>{" "}
-                                    <p>{stock?.details.Country}</p>
+                                    <p>{stock?.details?.Country}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock Currency: </b>{" "}
-                                    <p>{stock?.details.Currency}</p>
+                                    <p>{stock?.details?.Currency}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock Sector: </b>{" "}
-                                    <p>{stock?.details.Sector}</p>
+                                    <p>{stock?.details?.Sector}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock Address: </b>{" "}
-                                    <p>{stock?.details.Address}</p>
+                                    <p>{stock?.details?.Address}</p>
                                   </div>
                                   <div className="flex gap-5">
                                     <b>Stock OfficialSite: </b>{" "}
                                     <a
-                                      href={stock?.details.OfficialSite}
+                                      href={stock?.details?.OfficialSite}
                                       target="blank"
                                       className="underline text-blue-600"
                                     >
