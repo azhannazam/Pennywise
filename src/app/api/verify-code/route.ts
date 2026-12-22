@@ -1,5 +1,6 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
+import { badJson, readJson } from "@/lib/apiAuth";
 
 import dbConnect from "@/lib/dbConnect";
 import UserModel from "@/model/User";
@@ -9,7 +10,9 @@ export async function POST (request: Request) {
     await dbConnect();
 
     try {
-        const { username, code } = await request.json();
+        const body = await readJson(request);
+        if (!body) return badJson();
+        const { username, code } = body as Record<string, any>;
         const decodedUsername = decodeURIComponent(username);
         const user = await UserModel.findOne({ username: decodedUsername});
 

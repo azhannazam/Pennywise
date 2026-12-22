@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { watchIndexes } from "@/lib/watchIndexes";
 
 interface Stock extends Document {
   user: mongoose.Types.ObjectId;
@@ -38,8 +39,13 @@ const StockSchema: Schema<Stock> = new mongoose.Schema(
   { timestamps: true }
 );
 
+function createStockModel() {
+  const model = mongoose.model<Stock>("Stock", StockSchema);
+  watchIndexes(model);
+  return model;
+}
+
 const StockModel =
-  (mongoose.models.Stock as mongoose.Model<Stock>) ||
-  mongoose.model<Stock>("Stock", StockSchema);
+  (mongoose.models.Stock as mongoose.Model<Stock>) || createStockModel();
 
 export default StockModel;

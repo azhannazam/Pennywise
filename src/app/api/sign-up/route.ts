@@ -1,5 +1,6 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
+import { badJson, readJson } from "@/lib/apiAuth";
 
 import { sendVerificationEmail } from "@/helpers/sendVerificationEmail";
 import dbConnect from "@/lib/dbConnect";
@@ -9,7 +10,9 @@ import bcrypt from "bcryptjs";
 export async function POST(request: Request) {
     await dbConnect();
     try {
-      const { username, fullName, email, password } = await request.json();
+      const body = await readJson(request);
+      if (!body) return badJson();
+      const { username, fullName, email, password } = body as Record<string, any>;
   
       const existingVerifiedUserByUsername = await UserModel.findOne({
         username,

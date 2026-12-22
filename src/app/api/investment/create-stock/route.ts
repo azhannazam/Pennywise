@@ -1,5 +1,6 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
+import { badJson, readJson } from "@/lib/apiAuth";
 
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
@@ -37,7 +38,8 @@ export async function POST(req: Request) {
       }
   
       // Extract stock details from req.body
-      const body = await req.json();
+      const body = await readJson(req);
+      if (!body) return badJson();
       const symbol = String(body.symbol ?? "").trim().toUpperCase();
       const price = Number(body.price);
       const volume = Number(body.volume);

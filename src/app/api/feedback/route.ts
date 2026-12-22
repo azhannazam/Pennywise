@@ -1,5 +1,7 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
+import { badJson, readJson } from "@/lib/apiAuth";
+import { parseDay } from "@/lib/budget";
 
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
@@ -48,15 +50,16 @@ export async function POST(req: Request) {
     const goalAmount = saveGoal?.goalAmount ?? 0;
 
     // Extract budget details from req.body
-    const { startDate, endDate } = await req.json();
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { startDate, endDate } = body as Record<string, any>;
 
     // Dates arrive as "YYYY-MM-DD". Expenses are stored at UTC midnight of their day,
     // so compare whole UTC days: [start day 00:00, day after end 00:00).
-    const isDay = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-    const start = new Date(isDay(startDate) ? `${startDate}T00:00:00.000Z` : NaN);
-    const end = new Date(isDay(endDate) ? `${endDate}T00:00:00.000Z` : NaN);
+    const start = parseDay(startDate);
+    const end = parseDay(endDate);
 
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    if (!start || !end) {
       return new Response(
         JSON.stringify({ success: false, message: "Please pick a start and an end date" }),
         { status: 400 }

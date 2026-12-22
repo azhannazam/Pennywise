@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // tailored to that category and to the logged-in user's own financial data.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { monthRange, requireUser } from '@/lib/apiAuth';
+import { badJson, monthRange, readJson, requireUser } from '@/lib/apiAuth';
 import { spentByCategory } from '@/lib/budget';
 import { GeminiError, generateText } from '@/lib/gemini';
 import BudgetModel from '@/model/Budget';
@@ -2227,7 +2227,9 @@ export async function POST(req: NextRequest) {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    const { question } = await req.json();
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { question } = body as Record<string, any>;
     if (typeof question !== 'string' || !question.trim()) {
       return NextResponse.json({ error: 'Please type a question.' }, { status: 400 });
     }

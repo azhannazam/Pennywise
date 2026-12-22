@@ -2,7 +2,7 @@
 export const dynamic = "force-dynamic";
 
 import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
-import { parseExpenseDate } from "@/lib/budget";
+import { notifyIfOverLimit, parseExpenseDate } from "@/lib/budget";
 import BudgetModel from "@/model/Budget";
 import ExpenseModel from "@/model/Expense";
 import mongoose from "mongoose";
@@ -61,6 +61,9 @@ export async function PUT(
     }
 
     await expense.save();
+
+    // An edit can push the category over its limit too.
+    await notifyIfOverLimit(auth.userId, expense.category, expense.date);
 
     return json({
       success: true,

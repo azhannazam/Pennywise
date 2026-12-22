@@ -1,9 +1,11 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { watchIndexes } from "@/lib/watchIndexes";
 
 interface Category {
   name: string;
   limit: number;
   spent: number;
+  notified: string[];
 }
 
 interface Budget extends Document {
@@ -45,6 +47,11 @@ const BudgetSchema: Schema<Budget> = new mongoose.Schema(
           type: Number,
           default: 0,
         },
+        // "YYYY-MM:limit" pairs already notified (see notifyIfOverLimit).
+        notified: {
+          type: [String],
+          default: [],
+        },
       },
     ],
   },
@@ -52,8 +59,13 @@ const BudgetSchema: Schema<Budget> = new mongoose.Schema(
 );
 
 
+function createBudgetModel() {
+  const model = mongoose.model<Budget>("Budget", BudgetSchema);
+  watchIndexes(model);
+  return model;
+}
+
 const BudgetModel =
-  (mongoose.models.Budget as mongoose.Model<Budget>) ||
-  mongoose.model<Budget>("Budget", BudgetSchema);
+  (mongoose.models.Budget as mongoose.Model<Budget>) || createBudgetModel();
 
 export default BudgetModel;
