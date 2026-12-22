@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       const stockDocument = await StockModel.findOneAndUpdate(
         { user: ownerId },
         { $push: { stocks: { symbol, price, volume } } },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
       );
 
       return new Response(

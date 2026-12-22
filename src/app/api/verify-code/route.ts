@@ -44,15 +44,16 @@ export async function POST(request: Request) {
         // $not also matches accounts created before this field existed.
         verifyAttempts: { $not: { $gte: MAX_ATTEMPTS } },
       },
-      { $inc: { verifyAttempts: 1 } },
-      { new: true }
+      // Pipeline update so a missing or null counter counts as 0 ($inc fails on null).
+      [{ $set: { verifyAttempts: { $add: [{ $ifNull: ["$verifyAttempts", 0] }, 1] } } }],
+      { returnDocument: "after", updatePipeline: true }
     );
     if (!attempt) {
       return json(
         {
           success: false,
           message:
-            "Verification code has expired or too many wrong codes were entered. Please sign up again once the code expires (codes last 1 hour).",
+            "This code can no longer be used: it has expired or too many wrong codes were entered. Please sign up again to get a new code (if you entered 5 wrong codes, you can sign up again once the 1-hour code time is over).",
         },
         400
       );

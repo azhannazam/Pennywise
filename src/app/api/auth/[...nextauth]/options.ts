@@ -6,6 +6,7 @@ import GoogleProvider from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import mongoose from "mongoose";
+import { emailFilter } from "@/lib/email";
 
 
 // Random values use crypto, not Math.random (which is predictable).
@@ -42,8 +43,9 @@ const reserveLoginAttempt = async (userId: mongoose.Types.ObjectId): Promise<boo
   const now = new Date();
   const reserved = await UserModel.findOneAndUpdate(
     { _id: userId, ...underLimit, ...notLocked(now) },
-    { $inc: { failedLogins: 1 } },
-    { new: true }
+    // Pipeline update so a missing or null counter counts as 0 ($inc fails on null).
+    [{ $set: { failedLogins: { $add: [{ $ifNull: ["$failedLogins", 0] }, 1] } } }],
+    { returnDocument: "after", updatePipeline: true }
   );
   if (reserved) return true;
   // Out of attempts: start the lock if it isn't running yet.
@@ -89,45 +91,43 @@ export const authOptions: NextAuthOptions = {
           typeof credentials?.password === "string" ? credentials.password : "";
         if (!identifier || !password) throw new Error(INVALID_LOGIN);
 
+        // Expected outcomes are thrown as SignInError; anything else is an internal error
+        // whose text (it can contain database addresses) must never reach the page.
+        class SignInError extends Error {}
         let user;
         try {
           await dbConnect();
-          // Emails are stored lower-case from now on; older accounts may not be.
           user = await UserModel.findOne({
-            $or: [
-              { email: identifier.toLowerCase() },
-              { email: identifier },
-              { username: identifier },
-            ],
+            $or: [emailFilter(identifier), { username: identifier }],
           });
+
+          if (!user) {
+            await dummyCompare(password);
+            throw new SignInError(INVALID_LOGIN);
+          }
+
+          if (!(await reserveLoginAttempt(user._id as mongoose.Types.ObjectId))) {
+            await dummyCompare(password);
+            throw new SignInError(INVALID_LOGIN);
+          }
+
+          const isPasswordCorrect = user.password
+            ? await bcrypt.compare(password, user.password)
+            : false;
+          if (!isPasswordCorrect) {
+            throw new SignInError(INVALID_LOGIN);
+          }
+
+          // Right password: clear the counter and any finished lock.
+          await UserModel.updateOne(
+            { _id: user._id },
+            { $set: { failedLogins: 0 }, $unset: { lockUntil: 1 } }
+          );
         } catch (err) {
-          // Never show database errors (they can contain server addresses).
-          console.error("Sign-in database error:", err);
+          if (err instanceof SignInError) throw err;
+          console.error("Sign-in error:", err);
           throw new Error("Sign-in is unavailable right now. Please try again later.");
         }
-
-        if (!user) {
-          await dummyCompare(password);
-          throw new Error(INVALID_LOGIN);
-        }
-
-        if (!(await reserveLoginAttempt(user._id as mongoose.Types.ObjectId))) {
-          await dummyCompare(password);
-          throw new Error(INVALID_LOGIN);
-        }
-
-        const isPasswordCorrect = user.password
-          ? await bcrypt.compare(password, user.password)
-          : false;
-        if (!isPasswordCorrect) {
-          throw new Error(INVALID_LOGIN);
-        }
-
-        // Right password: clear the counter and any finished lock.
-        await UserModel.updateOne(
-          { _id: user._id },
-          { $set: { failedLogins: 0 }, $unset: { lockUntil: 1 } }
-        );
 
         // Checked after the password, so only the account owner learns this.
         if (!user.isVerified) {
@@ -168,9 +168,7 @@ export const authOptions: NextAuthOptions = {
       if (account?.provider === "google" && profile) {
         await dbConnect();
         const googleEmail = (profile.email ?? "").toLowerCase();
-        let existingUser = await UserModel.findOne({
-          $or: [{ email: googleEmail }, { email: profile.email }],
-        });
+        let existingUser = await UserModel.findOne(emailFilter(googleEmail));
 
 
 

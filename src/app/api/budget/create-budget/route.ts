@@ -60,7 +60,7 @@ export async function POST(req: Request) {
           categories: { $each: [{ name, limit, spent: 0 }], $position: 0 },
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!budget) {
       return json(

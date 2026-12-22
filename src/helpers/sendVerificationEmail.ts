@@ -14,7 +14,7 @@ export async function sendVerificationEmail(email: string, username: string, ver
       from: process.env.EMAIL_USER, // sender address
       to: email, // list of receivers
       subject: 'Account Verification Code', // Subject line
-      text: `Hello ${username},\n\nYour verification code is: ${verifyCode}\n\nPlease use this code to verify your account.`, // plain text body
+      text: `Hello ${username},\n\nYour verification code is: ${verifyCode}\n\nPlease use this code to verify your account. It is valid for 1 hour.\n\nIf you did not sign up for Pennywise, ignore this email and do not share the code.`, // plain text body
     };
 
     const info = await transporter.sendMail(mailOptions);

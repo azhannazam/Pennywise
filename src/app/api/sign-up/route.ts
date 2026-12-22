@@ -6,6 +6,7 @@ import { sendVerificationEmail } from "@/helpers/sendVerificationEmail";
 import dbConnect from "@/lib/dbConnect";
 import UserModel from "@/model/User";
 import { signUpSchema } from "@/schemas/signUpSchema";
+import { emailFilter } from "@/lib/email";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
@@ -44,9 +45,7 @@ export async function POST(request: Request) {
     }
 
     // Older accounts may have a mixed-case email: match it too.
-    const byEmail = await UserModel.findOne({
-      $or: [{ email }, { email: parsed.data.email.trim() }],
-    });
+    const byEmail = await UserModel.findOne(emailFilter(email));
     if (byEmail?.isVerified) {
       return json(
         { success: false, message: "User already exists with this email" },
@@ -99,7 +98,19 @@ export async function POST(request: Request) {
 
     const emailResponse = await sendVerificationEmail(email, username, verifyCode);
     if (!emailResponse.success) {
-      return json({ success: false, message: emailResponse.message }, 500);
+      // No code reached the user: expire this pending sign-up straight away, so they
+      // can simply try again (instead of waiting for a code they never got).
+      await UserModel.updateOne(
+        { ...emailFilter(email), isVerified: false },
+        { $set: { verifyCodeExpiry: new Date(0) } }
+      ).catch(() => {});
+      return json(
+        {
+          success: false,
+          message: "We couldn't send the verification email. Please try again.",
+        },
+        500
+      );
     }
 
     return json(
