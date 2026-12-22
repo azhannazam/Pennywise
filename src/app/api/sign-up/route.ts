@@ -27,12 +27,14 @@ export async function POST(request: Request) {
         400
       );
     }
-    const { username, fullName, email, password } = parsed.data;
+    const { username, fullName, password } = parsed.data;
+    // Store emails in lower case so the same address can't be registered twice.
+    const email = parsed.data.email.trim().toLowerCase();
     const now = new Date();
 
     // Username held by someone else?
     const byUsername = await UserModel.findOne({ username });
-    if (byUsername && byUsername.email !== email) {
+    if (byUsername && byUsername.email.toLowerCase() !== email) {
       const abandoned = !byUsername.isVerified && byUsername.verifyCodeExpiry < now;
       if (!abandoned) {
         return json({ success: false, message: "Username is already taken" }, 400);
@@ -41,10 +43,29 @@ export async function POST(request: Request) {
       await UserModel.deleteOne({ _id: byUsername._id, isVerified: false });
     }
 
-    const byEmail = await UserModel.findOne({ email });
+    // Older accounts may have a mixed-case email: match it too.
+    const byEmail = await UserModel.findOne({
+      $or: [{ email }, { email: parsed.data.email.trim() }],
+    });
     if (byEmail?.isVerified) {
       return json(
         { success: false, message: "User already exists with this email" },
+        400
+      );
+    }
+    if (byEmail && byEmail.verifyCodeExpiry > now) {
+      // A sign-up for this email is waiting for its code. Don't let a second sign-up
+      // replace its password: the real owner would then verify an account with a
+      // password someone else chose. It can be redone once the code expires.
+      const minutes = Math.max(
+        1,
+        Math.ceil((byEmail.verifyCodeExpiry.getTime() - now.getTime()) / 60000)
+      );
+      return json(
+        {
+          success: false,
+          message: `A sign-up for this email is waiting for verification. Enter the code we emailed, or sign up again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+        },
         400
       );
     }
@@ -55,7 +76,8 @@ export async function POST(request: Request) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     if (byEmail) {
-      // Unverified account with this email: start the sign-up again with the new details.
+      // Unverified account whose code expired: start the sign-up again.
+      byEmail.email = email;
       byEmail.username = username;
       byEmail.fullName = fullName;
       byEmail.password = hashedPassword;

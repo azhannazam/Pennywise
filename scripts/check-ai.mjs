@@ -5,7 +5,10 @@
 // Reads GEMINI_API_KEY and GEMINI_MODEL from .env, sends one tiny test question and
 // prints what went wrong if it fails. The key itself is never printed.
 
-import "dotenv/config";
+import dotenv from "dotenv";
+
+// Same files Next.js reads; .env.local wins over .env.
+dotenv.config({ path: [".env.local", ".env"] });
 
 const key = process.env.GEMINI_API_KEY;
 const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
@@ -14,7 +17,7 @@ if (!key) {
   console.error(
     "GEMINI_API_KEY is not set.\n" +
       "1. Create a free key at https://aistudio.google.com/apikey\n" +
-      "2. Add a line GEMINI_API_KEY=your-key to the .env file in the project folder\n" +
+      "2. Add a line GEMINI_API_KEY=your-key to the .env (or .env.local) file in the project folder\n" +
       "3. Run npm run check:ai again"
   );
   process.exit(1);

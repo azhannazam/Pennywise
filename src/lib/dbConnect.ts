@@ -26,7 +26,12 @@ async function dbConnect(): Promise<void> {
   }
 
   if (!cache.promise) {
-    cache.promise = mongoose.connect(uri, { bufferCommands: false });
+    cache.promise = mongoose.connect(uri, {
+      bufferCommands: false,
+      // Fail fast (default is 30 s) so an unreachable database gives a clear error
+      // before the hosting platform's time limit cuts the request off.
+      serverSelectionTimeoutMS: 10_000,
+    });
   }
 
   try {

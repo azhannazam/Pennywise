@@ -41,7 +41,8 @@ export async function POST(request: Request) {
         _id: user._id,
         isVerified: false,
         verifyCodeExpiry: { $gt: new Date() },
-        verifyAttempts: { $lt: MAX_ATTEMPTS },
+        // $not also matches accounts created before this field existed.
+        verifyAttempts: { $not: { $gte: MAX_ATTEMPTS } },
       },
       { $inc: { verifyAttempts: 1 } },
       { new: true }
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
         {
           success: false,
           message:
-            "Verification code has expired or too many wrong codes were entered. Please sign up again to get a new code.",
+            "Verification code has expired or too many wrong codes were entered. Please sign up again once the code expires (codes last 1 hour).",
         },
         400
       );
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
       return json(
         {
           success: false,
-          message: "Too many wrong codes. Please sign up again to get a new code.",
+          message: "Too many wrong codes. Please sign up again once the code expires (codes last 1 hour).",
         },
         400
       );

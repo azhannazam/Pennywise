@@ -48,7 +48,15 @@ export async function generateText(prompt: string): Promise<string> {
     );
   }
 
-  const result = await res.json().catch(() => null);
+  let result: any = null;
+  try {
+    result = await res.json();
+  } catch (err) {
+    // The timeout can also fire while the answer is still arriving.
+    if (err instanceof Error && err.name === "TimeoutError") {
+      throw new GeminiError("The AI took too long to answer. Please try again.");
+    }
+  }
 
   if (!res.ok) {
     const detail = result?.error?.message || `HTTP ${res.status}`;

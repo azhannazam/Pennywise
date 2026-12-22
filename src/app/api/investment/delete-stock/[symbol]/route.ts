@@ -15,7 +15,8 @@ export async function DELETE(
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    const symbol = decodeURIComponent(rawSymbol);
+    // Next.js has already decoded the URL segment; decoding again breaks on "%".
+    const symbol = rawSymbol;
     const id = new URL(request.url).searchParams.get("id");
 
     const userStocks = await StockModel.findOne({ user: auth.userId });

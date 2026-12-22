@@ -16,15 +16,22 @@ const generateRandomCode = (): string => crypto.randomInt(1000000, 10000000).toS
 // locked for LOCK_MINUTES. Counts are updated atomically, so parallel guesses count too.
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
-const INVALID_LOGIN = "Incorrect email/username or password";
+// One message for every failure (unknown user, wrong password, locked account), so
+// the sign-in form can't be used to find out which accounts exist or are locked.
+const INVALID_LOGIN = `Incorrect email/username or password. After ${MAX_FAILED_LOGINS} wrong tries, sign-in for that account is paused for ${LOCK_MINUTES} minutes.`;
 
 let dummyHash: string | undefined;
-// Compare against a dummy hash when the user doesn't exist, so the response time
-// doesn't reveal which usernames are registered.
+// Compare against a dummy hash when no real compare happens (unknown user, locked
+// account), so the response time doesn't give anything away either.
 const dummyCompare = async (password: string) => {
   dummyHash ??= await bcrypt.hash("pennywise-dummy-password", 10);
   await bcrypt.compare(password, dummyHash);
 };
+
+// "$not" also matches documents where the field is missing: accounts created before
+// these fields existed have neither, and must count as "0 failures, not locked".
+const notLocked = (now: Date) => ({ lockUntil: { $not: { $gt: now } } });
+const underLimit = { failedLogins: { $not: { $gte: MAX_FAILED_LOGINS } } };
 
 /**
  * Reserves one login attempt atomically, before the password is compared, so a burst
@@ -34,21 +41,14 @@ const dummyCompare = async (password: string) => {
 const reserveLoginAttempt = async (userId: mongoose.Types.ObjectId): Promise<boolean> => {
   const now = new Date();
   const reserved = await UserModel.findOneAndUpdate(
-    {
-      _id: userId,
-      failedLogins: { $lt: MAX_FAILED_LOGINS },
-      $or: [{ lockUntil: { $exists: false } }, { lockUntil: null }, { lockUntil: { $lte: now } }],
-    },
+    { _id: userId, ...underLimit, ...notLocked(now) },
     { $inc: { failedLogins: 1 } },
     { new: true }
   );
   if (reserved) return true;
   // Out of attempts: start the lock if it isn't running yet.
   await UserModel.updateOne(
-    {
-      _id: userId,
-      $or: [{ lockUntil: { $exists: false } }, { lockUntil: null }, { lockUntil: { $lte: now } }],
-    },
+    { _id: userId, ...notLocked(now) },
     {
       $set: {
         failedLogins: 0,
@@ -57,13 +57,6 @@ const reserveLoginAttempt = async (userId: mongoose.Types.ObjectId): Promise<boo
     }
   );
   return false;
-};
-
-const lockedMessage = async (userId: mongoose.Types.ObjectId) => {
-  const fresh = await UserModel.findById(userId).select("lockUntil");
-  const ms = fresh?.lockUntil ? fresh.lockUntil.getTime() - Date.now() : 0;
-  const minutes = Math.max(1, Math.ceil(ms / 60000));
-  return `Too many wrong passwords. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
 };
 
 // Builds a valid, unused username from a Google email (e.g. "john.doe@x" -> "johndoe",
@@ -96,20 +89,31 @@ export const authOptions: NextAuthOptions = {
           typeof credentials?.password === "string" ? credentials.password : "";
         if (!identifier || !password) throw new Error(INVALID_LOGIN);
 
-        await dbConnect();
-        const user = await UserModel.findOne({
-          $or: [{ email: identifier }, { username: identifier }],
-        });
+        let user;
+        try {
+          await dbConnect();
+          // Emails are stored lower-case from now on; older accounts may not be.
+          user = await UserModel.findOne({
+            $or: [
+              { email: identifier.toLowerCase() },
+              { email: identifier },
+              { username: identifier },
+            ],
+          });
+        } catch (err) {
+          // Never show database errors (they can contain server addresses).
+          console.error("Sign-in database error:", err);
+          throw new Error("Sign-in is unavailable right now. Please try again later.");
+        }
 
-        // Same message for "no such user" and "wrong password", so the sign-in form
-        // can't be used to find out which accounts exist.
         if (!user) {
           await dummyCompare(password);
           throw new Error(INVALID_LOGIN);
         }
 
         if (!(await reserveLoginAttempt(user._id as mongoose.Types.ObjectId))) {
-          throw new Error(await lockedMessage(user._id as mongoose.Types.ObjectId));
+          await dummyCompare(password);
+          throw new Error(INVALID_LOGIN);
         }
 
         const isPasswordCorrect = user.password
@@ -139,6 +143,14 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
+    async signIn({ account, profile }) {
+      // Only trust Google accounts whose email Google has verified: sign-in links
+      // (and may verify) the Pennywise account with that email.
+      if (account?.provider === "google") {
+        return (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
+      }
+      return true;
+    },
     async jwt({ token, user, account, profile, trigger, session }) {
       // Profile page calls update() after a username change. Re-read the name from
       // the database instead of trusting whatever the browser sent.
@@ -155,7 +167,10 @@ export const authOptions: NextAuthOptions = {
       }
       if (account?.provider === "google" && profile) {
         await dbConnect();
-        let existingUser = await UserModel.findOne({ email: profile.email });
+        const googleEmail = (profile.email ?? "").toLowerCase();
+        let existingUser = await UserModel.findOne({
+          $or: [{ email: googleEmail }, { email: profile.email }],
+        });
 
 
 
@@ -180,7 +195,7 @@ export const authOptions: NextAuthOptions = {
           const newUser = new UserModel({
             fullName: profile.name,
             username: await uniqueUsernameFromEmail(profile.email ?? ""),
-            email: profile.email,
+            email: googleEmail,
             password: hashedPassword,
             verifyCode: randomVerifyCode,
             verifyCodeExpiry: verifyCodeExpiry,
