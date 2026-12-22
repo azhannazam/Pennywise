@@ -11,7 +11,7 @@ import dotenv from "dotenv";
 dotenv.config({ path: [".env.local", ".env"] });
 
 const key = process.env.GEMINI_API_KEY;
-const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const model = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 
 if (!key) {
   console.error(

@@ -1,11 +1,12 @@
 // Shared Google Gemini call used by the AI chatbot and AI feedback.
 //
-// The model is configurable with GEMINI_MODEL. The default, "gemini-flash-latest",
-// is Google's alias that always points at the current Flash model, so the app
+// The model is configurable with GEMINI_MODEL. The default, "gemini-flash-lite-latest"
+// (the Flash-Lite model has the most generous free daily limit),
+// is Google's alias that always points at the current Flash-Lite model, so the app
 // keeps working when Google retires a specific version (that is what broke the
 // old hard-coded "gemini-1.5-pro"). Check https://aistudio.google.com for the
 // models and limits available on the free tier.
-const DEFAULT_MODEL = "gemini-flash-latest";
+const DEFAULT_MODEL = "gemini-flash-lite-latest";
 const TIMEOUT_MS = 50_000;
 
 export class GeminiError extends Error {}
