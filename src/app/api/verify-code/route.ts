@@ -44,8 +44,9 @@ export async function POST(request: Request) {
         // $not also matches accounts created before this field existed.
         verifyAttempts: { $not: { $gte: MAX_ATTEMPTS } },
       },
-      // Pipeline update so a missing or null counter counts as 0 ($inc fails on null).
-      [{ $set: { verifyAttempts: { $add: [{ $ifNull: ["$verifyAttempts", 0] }, 1] } } }],
+      // Pipeline update so a missing, null or corrupted counter counts as 0
+      // ($inc fails on null or non-numbers).
+      [{ $set: { verifyAttempts: { $add: [{ $convert: { input: "$verifyAttempts", to: "double", onError: 0, onNull: 0 } }, 1] } } }],
       { returnDocument: "after", updatePipeline: true }
     );
     if (!attempt) {

@@ -74,18 +74,39 @@ export async function POST(request: Request) {
     const verifyCodeExpiry = new Date(now.getTime() + CODE_LIFETIME_MS);
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    let pendingId;
     if (byEmail) {
-      // Unverified account whose code expired: start the sign-up again.
-      byEmail.email = email;
-      byEmail.username = username;
-      byEmail.fullName = fullName;
-      byEmail.password = hashedPassword;
-      byEmail.verifyCode = verifyCode;
-      byEmail.verifyCodeExpiry = verifyCodeExpiry;
-      byEmail.verifyAttempts = 0;
-      await byEmail.save();
+      // Unverified account whose code expired: start the sign-up again. The update only
+      // applies while the code is still expired, so when several sign-ups race, exactly
+      // one wins and the others are told so (instead of all being told "sent").
+      const restarted = await UserModel.findOneAndUpdate(
+        { _id: byEmail._id, isVerified: false, verifyCodeExpiry: { $lte: now } },
+        {
+          $set: {
+            email,
+            username,
+            fullName,
+            password: hashedPassword,
+            verifyCode,
+            verifyCodeExpiry,
+            verifyAttempts: 0,
+          },
+        },
+        { returnDocument: "after", runValidators: true }
+      );
+      if (!restarted) {
+        return json(
+          {
+            success: false,
+            message:
+              "A sign-up for this email was just started. Check your email for the code.",
+          },
+          400
+        );
+      }
+      pendingId = restarted._id;
     } else {
-      await UserModel.create({
+      const created = await UserModel.create({
         username,
         email,
         fullName,
@@ -94,14 +115,16 @@ export async function POST(request: Request) {
         verifyCodeExpiry,
         isVerified: false,
       });
+      pendingId = created._id;
     }
 
     const emailResponse = await sendVerificationEmail(email, username, verifyCode);
     if (!emailResponse.success) {
       // No code reached the user: expire this pending sign-up straight away, so they
       // can simply try again (instead of waiting for a code they never got).
+      // Only this request's own sign-up (same record and code) is expired.
       await UserModel.updateOne(
-        { ...emailFilter(email), isVerified: false },
+        { _id: pendingId, verifyCode, isVerified: false },
         { $set: { verifyCodeExpiry: new Date(0) } }
       ).catch(() => {});
       return json(

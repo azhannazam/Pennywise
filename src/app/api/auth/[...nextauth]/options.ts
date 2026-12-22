@@ -43,8 +43,9 @@ const reserveLoginAttempt = async (userId: mongoose.Types.ObjectId): Promise<boo
   const now = new Date();
   const reserved = await UserModel.findOneAndUpdate(
     { _id: userId, ...underLimit, ...notLocked(now) },
-    // Pipeline update so a missing or null counter counts as 0 ($inc fails on null).
-    [{ $set: { failedLogins: { $add: [{ $ifNull: ["$failedLogins", 0] }, 1] } } }],
+    // Pipeline update so a missing, null or corrupted counter counts as 0
+    // ($inc fails on null or non-numbers).
+    [{ $set: { failedLogins: { $add: [{ $convert: { input: "$failedLogins", to: "double", onError: 0, onNull: 0 } }, 1] } } }],
     { returnDocument: "after", updatePipeline: true }
   );
   if (reserved) return true;
