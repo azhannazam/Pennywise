@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/layout/Page";
 import { useToast } from "@/components/ui/use-toast";
 import { accountSchema } from "@/schemas/accountSchema";
 import { ApiResponse } from "@/types/ApiResponse";
@@ -211,11 +212,12 @@ const MyProfile = () => {
   };
 
   return (
-    <div className="flex justify-center items-center flex-col py-10">
-      <Tabs
-        defaultValue="account"
-        className="w-[350px] sm:w-[450px] md:w-[600px]"
-      >
+    <div>
+      <PageHeader
+        title="My Profile"
+        description="Update your details, salary and password."
+      />
+      <Tabs defaultValue="account" className="w-full max-w-2xl">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="account">Account</TabsTrigger>
           <TabsTrigger value="password">Password</TabsTrigger>
@@ -227,7 +229,7 @@ const MyProfile = () => {
               <CardDescription>
                 Make changes to your account here. Click save when you are done.
               </CardDescription>
-              <div className="relative mx-auto py-2">
+              <div className="relative mx-auto mt-2 h-24 w-24">
                 <Image
                   src={userDetails?.avatar || "/profile-pic.png"} // replace with your image path
                   alt="User Avatar"
@@ -237,7 +239,7 @@ const MyProfile = () => {
                 />
                 <label
                   htmlFor="avatarUpload"
-                  className="absolute bottom-2 right-2 bg-gray-800 text-white p-2 rounded-full cursor-pointer"
+                  className="absolute bottom-0 right-0 cursor-pointer rounded-full border bg-primary p-2 text-primary-foreground shadow hover:bg-primary/90"
                 >
                   <Edit className="w-4 h-4" />
                 </label>

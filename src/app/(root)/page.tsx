@@ -5,6 +5,7 @@ import CustomLineChart from "@/components/chart/CustomLineChart";
 import CustomPieChart from "@/components/chart/CustomPieChart";
 import CustomCard from "@/components/CustomCard";
 import LatestExpenseTable from "@/components/LatestExpenseTable";
+import { PageHeader, Panel, tableStyles } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -212,12 +213,34 @@ const Home = () => {
     router.push(route);
   }
 
+  const rangeSelect = (
+    onChange: (value: string) => void,
+    options: [string, string][]
+  ) => (
+    <Select onValueChange={onChange}>
+      <SelectTrigger className="w-[150px]">
+        <SelectValue placeholder="Select a time" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectLabel>Time range</SelectLabel>
+          {options.map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+
   return (
-    <div className="ml-5 pb-10">
-      <h1 className="text-2xl font-bold p-5 text-green-900 dark:text-green-500">
-        Hello, {user?.username}
-      </h1>
-      <div className="grid  grid-cols-1 sm:grid-cols-2 md:grid-cols-3  justify-items-center">
+    <div>
+      <PageHeader
+        title={`Hello, ${user?.username ?? ""}`}
+        description="Here's an overview of your spending, savings and budgets."
+      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <CustomCard
           title="Expenses"
           amount={dashboardData.totalExpenses}
@@ -234,23 +257,20 @@ const Home = () => {
           description="Savings for"
         />
 
-        <Card className="w-full sm:w-[300px] md:w-[350px] flex flex-col justify-between h-[220px] mx-auto mb-5 hover:shadow-lg transition-all duration-300 border-2 border-gray-200 dark:border-gray-700">
-          <CardHeader className="pb-2 space-y-2">
+        <Card className="flex h-full w-full flex-col justify-between">
+          <CardHeader className="space-y-2 p-4 pb-2 sm:p-5 sm:pb-2">
             <div className="flex items-center justify-between">
-              <CardDescription className="text-base font-medium">Savings Goal</CardDescription>
+              <CardDescription className="text-sm">Savings goal</CardDescription>
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 font-semibold"
-                  >
+                  <Button variant="outline" size="sm">
                     {goalAmount > 0 ? "Edit Goals" : "Create Goals"}
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent className="w-[calc(100%-2rem)] max-w-md">
                   <DialogHeader>
-                    <DialogTitle className="text-2xl">Saving Goals</DialogTitle>
-                    <DialogDescription className="text-gray-600 dark:text-gray-300">
+                    <DialogTitle className="text-xl">Saving Goals</DialogTitle>
+                    <DialogDescription>
                       Set or update your saving goal. Click <b>reset</b> to create a new goal with the current date.
                     </DialogDescription>
                   </DialogHeader>
@@ -275,7 +295,7 @@ const Home = () => {
                         onClick={handleResetGoal}
                         disabled={loadingRest}
                         variant="outline"
-                        className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                        className="text-red-500 hover:bg-red-500/10 hover:text-red-500"
                       >
                         Reset
                       </Button>
@@ -284,7 +304,6 @@ const Home = () => {
                       type="submit"
                       onClick={handleSaveGoal}
                       disabled={loading}
-                      className="bg-blue-500 hover:bg-blue-600"
                     >
                       {loading ? (
                         <span className="flex items-center gap-2">
@@ -299,144 +318,104 @@ const Home = () => {
                 </DialogContent>
               </Dialog>
             </div>
-            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+            <div className="flex items-center gap-2 text-muted-foreground">
               <MdSavings className="w-5 h-5" />
               <span className="text-sm">Track your savings progress</span>
             </div>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3 pt-0">
+          <CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-5 sm:pt-0">
             <div className="flex justify-between items-center">
               <div className="flex flex-col">
-                <span className="text-sm text-gray-500 dark:text-gray-400">Current</span>
-                <span className="text-xl font-semibold text-green-500">${(saveData?.currentSave || 0).toFixed(2)}</span>
+                <span className="text-sm text-muted-foreground">Current</span>
+                <span className="text-lg font-semibold text-green-500">${(saveData?.currentSave || 0).toFixed(2)}</span>
               </div>
               <div className="flex flex-col items-end">
-                <span className="text-sm text-gray-500 dark:text-gray-400">Goal</span>
-                <span className="text-xl font-semibold">${(goalAmount || 0).toFixed(2)}</span>
+                <span className="text-sm text-muted-foreground">Goal</span>
+                <span className="text-lg font-semibold">${(goalAmount || 0).toFixed(2)}</span>
               </div>
             </div>
             <div className="space-y-1.5">
               <Progress 
                 value={progressValue} 
-                className="h-2.5 bg-gray-100 dark:bg-gray-700"
+                className="h-2.5 bg-muted"
               />
-              <div className="text-right text-sm text-gray-500 dark:text-gray-400">
+              <div className="text-right text-sm text-muted-foreground">
                 {progressValue.toFixed(0)}% completed
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
-      <div className="xl:w-[1130px] gap-5 w-full flex flex-col xl:flex-row justify-between pr-2 xl:pr-2">
-        <div className="xl:w-1/2  w-full px-10 py-5 mt-10 border border-gray-600">
-          <div className="flex justify-between">
-            <div className="pb-2">
-              <h2>Transaction</h2>
-              <span>Expenses</span>
-            </div>
-            <Select onValueChange={(value) => setRange(value)}>
-              <SelectTrigger className="w-[150px] lg:w-[140px]">
-                <SelectValue placeholder="Select a Time" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Time Range</SelectLabel>
-                  <SelectItem value="last 7 days">Last 7 days</SelectItem>
-                  <SelectItem value="last 30 days">Last 30 days</SelectItem>
-                  <SelectItem value="last month">Last month</SelectItem>
-                  <SelectItem value="last 6 months">Last 6 months</SelectItem>
-                  <SelectItem value="last year">Last year</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <CustomLineChart range={range} />
-          </div>
-        </div>
-        <div className="xl:w-1/2 w-full px-10 py-5 mt-10 border border-gray-600">
-          <div className="flex justify-between">
-            <div className="pb-2">
-              <h2>Expense Transaction</h2>
-              <span>Savings</span>
-            </div>
-            <Select onValueChange={(value) => setRangeBar(value)}>
-              <SelectTrigger className="w-[150px] lg:w-[140px]">
-                <SelectValue placeholder="Select a Time" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Time Range</SelectLabel>
-                  <SelectItem value="last 6 months">Last 6 months</SelectItem>
-                  <SelectItem value="last 6 year">Last 6 year</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <CustomBarChart range = {rangeBar} />
-          </div>
-        </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Panel
+          title="Expenses over time"
+          description="Your daily spending"
+          action={rangeSelect(setRange, [
+            ["last 7 days", "Last 7 days"],
+            ["last 30 days", "Last 30 days"],
+            ["last month", "Last month"],
+            ["last 6 months", "Last 6 months"],
+            ["last year", "Last year"],
+          ])}
+        >
+          <CustomLineChart range={range} />
+        </Panel>
+        <Panel
+          title="Expenses vs savings"
+          description="Per month or per year"
+          action={rangeSelect(setRangeBar, [
+            ["last 6 months", "Last 6 months"],
+            ["last 6 year", "Last 6 years"],
+          ])}
+        >
+          <CustomBarChart range={rangeBar} />
+        </Panel>
       </div>
-      <div className="xl:w-[1130px] gap-5 w-full flex flex-col xl:flex-row justify-between pr-2 xl:pr-2 mt-8">
-        <div className="border border-gray-600 xl:w-1/2 w-full">
-          <CustomPieChart />
-        </div>
-        <div className="border border-gray-600 xl:w-1/2 w-full">
-          <div className="flex flex-col p-5 bg-gray-50 h-full dark:bg-gray-700">
-            <div className="flex justify-between border-b border-gray-400">
-              <span className="text-sm mt-2 text-gray-300 font-bold">
-                Recent Budgets
-              </span>
-              <Button variant="outline" onClick={() => handleSeeAll("/my-budget")} className="mb-2 dark:text-blue-500">
-                See All
-              </Button>
-            </div>
-            <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-              <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <CustomPieChart />
+        <Panel
+          title="Recent budgets"
+          action={
+            <Button variant="outline" size="sm" onClick={() => handleSeeAll("/my-budget")}>
+              See all
+            </Button>
+          }
+        >
+          <div className={tableStyles.wrapper}>
+            <table className={tableStyles.table}>
+              <thead className={tableStyles.head}>
                 <tr>
-                  <th scope="col" className="px-6 py-3">
-                    Category
-                  </th>
-                  <th scope="col" className="px-6 py-3">
-                    Spent
-                  </th>
-                  <th scope="col" className="px-6 py-3">
-                    Limit
-                  </th>
+                  <th scope="col" className={tableStyles.th}>Category</th>
+                  <th scope="col" className={tableStyles.th}>Spent</th>
+                  <th scope="col" className={tableStyles.th}>Limit</th>
                 </tr>
               </thead>
               <tbody>
                 {budgetCategories?.categories?.length > 0 ? (
-                  budgetCategories.categories.slice(0, 4).map((budget: any) => (
-                    <tr
-                      key={budget._id}
-                      className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600"
-                    >
-                      <td className="px-6 py-4">{budget?.name}</td>
-                      <td className="px-6 py-4">{budget?.spent}</td>
-                      <td className="px-6 py-4">{budget?.limit}</td>
+                  budgetCategories.categories.slice(0, 5).map((budget: any) => (
+                    <tr key={budget._id} className={tableStyles.row}>
+                      <td className={tableStyles.td}>{budget?.name}</td>
+                      <td className={tableStyles.td}>${Number(budget?.spent || 0).toFixed(2)}</td>
+                      <td className={tableStyles.td}>${Number(budget?.limit || 0).toFixed(2)}</td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td
-                      colSpan={3}
-                      className="px-6 py-4 text-center dark:text-white"
-                    >
-                      No budget available for you. Create New budget category
+                    <td colSpan={3} className={tableStyles.empty}>
+                      No budgets yet. Create one on the My Budget page.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-        </div>
+        </Panel>
       </div>
-      <div className="xl:w-[1130px] gap-5 w-full flex flex-col xl:flex-row justify-between pr-2 xl:pr-2 mt-8">
-        <div className="xl:w-1/2 w-full border border-gray-600">
-          <LatestExpenseTable />
-        </div>
+
+      <div className="mt-6">
+        <LatestExpenseTable />
       </div>
     </div>
   );

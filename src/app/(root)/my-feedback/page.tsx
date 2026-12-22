@@ -1,14 +1,7 @@
 "use client";
 import { Button } from "@/components/ui/button";
+import { PageHeader, Panel, Stat } from "@/components/layout/Page";
 import { Calendar } from "@/components/ui/calendar";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
 import {
@@ -96,49 +89,39 @@ const MyFeedBack = () => {
 
   const customComponents: Components = {
     h1: ({ node, ...props }) => (
-      <h1 className="text-xl mb-2 font-bold text-gray-300" {...props} />
+      <h3 className="mt-4 mb-2 text-lg font-semibold text-foreground" {...props} />
     ),
     h2: ({ node, ...props }) => (
-      <h2 className="text-lg mb-1 font-semibold text-gray-300" {...props} />
+      <h3 className="mt-4 mb-2 text-base font-semibold text-foreground" {...props} />
     ),
     h3: ({ node, ...props }) => (
-      <h3 className="text-md font-medium py-1 text-gray-300" {...props} />
+      <h4 className="mt-3 mb-1 font-medium text-foreground" {...props} />
     ),
     p: ({ node, ...props }) => (
-      <p className="text-gray-300 py-1 leading-relaxed" {...props} />
+      <p className="py-1 leading-relaxed text-foreground/85" {...props} />
     ),
     ul: ({ node, ...props }) => (
-      <ul className="list-disc list-inside text-gray-300 mb-2" {...props} />
+      <ul className="mb-2 list-disc space-y-1.5 pl-5 text-foreground/85" {...props} />
     ),
-    li: ({ node, ...props }) => (
-      <li className="text-gray-300 py-3" {...props} />
+    ol: ({ node, ...props }) => (
+      <ol className="mb-2 list-decimal space-y-1.5 pl-5 text-foreground/85" {...props} />
     ),
+    li: ({ node, ...props }) => <li className="leading-relaxed" {...props} />,
+    strong: ({ node, ...props }) => <strong className="font-semibold text-foreground" {...props} />,
   };
 
   return (
-    <div className="py-10 flex flex-col">
-      <div className="flex flex-col px-10 gap-5">
-        <h1 className="text-lg xl:text-xl font-extrabold text-gray-400">
-          AI-Powered Personalized Expense Optimization
-        </h1>
-        <p className="bg-gray-700 p-5 rounded-xl">
-          Leverage AI to provide users with tailored recommendations for
-          optimizing their expense allocation, helping them achieve their
-          savings goals efficiently. This feature analyzes users financial data
-          and offers actionable insights to improve their budgeting strategies.
-        </p>
-      </div>
-      <div className="mt-10 px-10">
-        <Card className="w-full lg:w-[600px]">
-          <CardHeader>
-            <CardTitle>Get Feedback</CardTitle>
-            <CardDescription>
-              Get Personalized Expense Feedback in one-click.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit}>
-              <div className="grid w-full items-center gap-4">
+    <div>
+      <PageHeader
+        title="AI Feedback"
+        description="Personalised tips on where your money goes and how to reach your savings goal."
+      />
+      <Panel
+        title="Choose a period"
+        description="The AI looks at your expenses in this period, your budget limits, salary and savings goal."
+      >
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4 md:flex-row md:items-end">
+              <div className="grid w-full flex-1 items-end gap-4 sm:grid-cols-2">
                 <div className="flex flex-col space-y-1.5">
                   <Label htmlFor="startDate">Start Date</Label>
                   <Popover>
@@ -198,81 +181,77 @@ const MyFeedBack = () => {
                   </Popover>
                 </div>
               </div>
-              <CardFooter className="flex justify-end mt-3 ml-6 w-full">
-                <Button type="submit" disabled={isSubmitting}>
+                <Button type="submit" disabled={isSubmitting} className="w-full md:w-auto">
                   {isSubmitting ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       Analysing... (up to a minute)
                     </>
                   ) : (
-                    "Submit"
+                    "Get feedback"
                   )}
                 </Button>
-              </CardFooter>
             </form>
-          </CardContent>
-        </Card>
-      </div>
-      <div className="my-10 px-10">
-        <div className="bg-gray-700 py-5 px-5 rounded-xl">
-          <h1 className="text-gray-300 font-semibold">
-            Your Personalized Expense Feedback
-          </h1>
+      </Panel>
+      <Panel className="mt-6" title="Your feedback">
           {!feedback && !isSubmitting && (
-            <p className="text-gray-400 mt-2">
-              Pick a start and end date above, then press Submit. The AI looks at your
-              expenses in that period, your budget limits, salary and savings goal.
+            <p className="text-sm text-muted-foreground">
+              Pick a start and end date above, then press Get feedback.
+            </p>
+          )}
+          {isSubmitting && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Analysing your expenses. This can take up to a minute.
             </p>
           )}
 
           {feedback && (
             <>
-              <div>
-                <h2 className="text-lg text-gray-300 font-semibold">
-                  Income Overview:
-                </h2>
-                <ul className="list-disc list-inside text-gray-300">
-                  <li>
-                    Monthly Salary:{" "}
-                    {feedback.monthlySalary > 0
-                      ? formatMoney(feedback.monthlySalary, feedback.currency)
-                      : "not set (add it on the Profile page)"}
-                  </li>
-                  <li>Current Savings: {formatMoney(feedback.currentSave, feedback.currency)}</li>
-                  <li>
-                    Savings Goal:{" "}
-                    {feedback.goalAmount > 0
-                      ? formatMoney(feedback.goalAmount, feedback.currency)
-                      : "not set"}
-                  </li>
-                  <li>Total Spent: {formatMoney(feedback.totalSpent, feedback.currency)}</li>
-                </ul>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Stat
+                  label="Monthly salary"
+                  value={feedback.monthlySalary > 0 ? formatMoney(feedback.monthlySalary, feedback.currency) : "Not set"}
+                />
+                <Stat label="Current savings" value={formatMoney(feedback.currentSave, feedback.currency)} />
+                <Stat
+                  label="Savings goal"
+                  value={feedback.goalAmount > 0 ? formatMoney(feedback.goalAmount, feedback.currency) : "Not set"}
+                />
+                <Stat label="Spent in this period" value={formatMoney(feedback.totalSpent, feedback.currency)} />
               </div>
-              <div className="mt-4">
-                <h2 className="text-lg text-gray-300 font-semibold">
-                  Expense Analysis:
-                </h2>
-                <ul className="list-disc list-inside text-gray-300">
-                  {feedback?.expensesByCategory?.map(
-                    (expense: any, index: number) => (
-                      <li key={index}>
-                        {expense._id}: {formatMoney(expense.totalAmount, feedback.currency)}
-                      </li>
-                    )
-                  )}
-                </ul>
-              </div>
+              {!(feedback.monthlySalary > 0) && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Tip: add your monthly salary on the My Profile page for better advice.
+                </p>
+              )}
 
-              <div className="mt-4">
-                <ReactMarkdown components={customComponents}>
-                  {feedback.recommendations}
-                </ReactMarkdown>
+              <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,260px)_1fr]">
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-foreground">Spending by category</h3>
+                  <ul className="divide-y rounded-lg border text-sm">
+                    {feedback?.expensesByCategory?.map(
+                      (expense: any, index: number) => (
+                        <li key={index} className="flex justify-between gap-3 px-3 py-2">
+                          <span className="truncate text-muted-foreground">{expense._id}</span>
+                          <span className="font-medium">{formatMoney(expense.totalAmount, feedback.currency)}</span>
+                        </li>
+                      )
+                    )}
+                  </ul>
+                </div>
+                <div className="min-w-0">
+                  <h3 className="mb-2 text-sm font-semibold text-foreground">Recommendations</h3>
+                  <div className="text-sm">
+                    <ReactMarkdown components={customComponents}>
+                      {feedback.recommendations}
+                    </ReactMarkdown>
+                  </div>
+                </div>
               </div>
             </>
           )}
-        </div>
-      </div>
+      </Panel>
     </div>
   );
 };

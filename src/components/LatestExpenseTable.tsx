@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "./ui/button";
+import { Panel, tableStyles } from "./layout/Page";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 import { useRouter } from "next/navigation";
@@ -53,51 +54,45 @@ const LatestExpenseTable = () => {
   }
 
   return (
-    <div className="flex flex-col p-5 bg-gray-50 dark:bg-gray-700">
-      <div className="flex justify-between border-b border-gray-400">
-        <span className="text-sm mt-2 text-gray-300 font-bold">
-          Recent Expenses
-        </span>
-        <Button variant="outline" onClick={() => handleSeeAll("/my-expenses")} className="mb-2 dark:text-blue-600">
-          See All
+    <Panel
+      title="Recent expenses"
+      action={
+        <Button variant="outline" size="sm" onClick={() => handleSeeAll("/my-expenses")}>
+          See all
         </Button>
-      </div>
-      <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-        <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-          <tr>
-            <th scope="col" className="px-6 py-3">
-              Date
-            </th>
-            <th scope="col" className="px-6 py-3">
-              Category
-            </th>
-            <th scope="col" className="px-6 py-3">
-              Amount
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {expenses.length > 0 ? (
-            expenses.map((expense, index) => (
-              <tr
-                key={index}
-                className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600"
-              >
-                <td className="px-6 py-4">{formatDate(expense.date)}</td>
-                <td className="px-6 py-4">{expense.category}</td>
-                <td className="px-6 py-4">${expense.amount}</td>
-              </tr>
-            ))
-          ) : (
+      }
+    >
+      <div className={tableStyles.wrapper}>
+        <table className={tableStyles.table}>
+          <thead className={tableStyles.head}>
             <tr>
-              <td colSpan={3} className="px-6 py-4 text-center dark:text-gray-50">
-                No expense avaible. Add new Expense details
-              </td>
+              <th scope="col" className={tableStyles.th}>Date</th>
+              <th scope="col" className={tableStyles.th}>Category</th>
+              <th scope="col" className={`${tableStyles.th} hidden sm:table-cell`}>Description</th>
+              <th scope="col" className={tableStyles.th}>Amount</th>
             </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {expenses.length > 0 ? (
+              expenses.map((expense, index) => (
+                <tr key={expense._id ?? index} className={tableStyles.row}>
+                  <td className={tableStyles.td}>{formatDate(expense.date)}</td>
+                  <td className={tableStyles.td}>{expense.category}</td>
+                  <td className={`${tableStyles.td} hidden max-w-[220px] truncate sm:table-cell`}>{expense.description}</td>
+                  <td className={tableStyles.td}>${Number(expense.amount || 0).toFixed(2)}</td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={4} className={tableStyles.empty}>
+                  No expenses yet. Add one on the My Expenses page.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 };
 

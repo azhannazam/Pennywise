@@ -63,22 +63,22 @@ const CustomCard: React.FC<CustomCardProps> = ({
   }, [selectedTime, fetchData]);
 
   return (
-    <Card className="w-[250px] flex flex-col justify-between h-[180px] mx-auto mb-5">
-      <CardHeader>
-        <CardDescription>{description} {selectedTime}.</CardDescription>
-        <CardTitle>
+    <Card className="flex h-full w-full flex-col justify-between">
+      <CardHeader className="space-y-1.5 p-4 pb-2 sm:p-5 sm:pb-2">
+        <CardDescription>{description} {selectedTime}</CardDescription>
+        <CardTitle className="text-2xl sm:text-3xl">
           {expenseAmount !== null
             ? title === "Items"
               ? `${expenseAmount}`
-              : `$${expenseAmount}`
+              : `$${Number(expenseAmount).toFixed(2)}`
             : "0"}
         </CardTitle>
       </CardHeader>
-      <CardContent className="flex justify-between gap-7">
-        <span className="mt-2">{title}</span>
-        <Select  onValueChange={(value) => setSelectedTime(value)}>
+      <CardContent className="flex items-center justify-between gap-3 p-4 pt-2 sm:p-5 sm:pt-2">
+        <span className="text-sm text-muted-foreground">{title}</span>
+        <Select onValueChange={(value) => setSelectedTime(value)}>
           <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Select Time" />
+            <SelectValue placeholder="Change period" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>

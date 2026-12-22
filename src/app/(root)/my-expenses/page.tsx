@@ -1,12 +1,6 @@
 "use client";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { PageHeader, Pager, Panel, tableStyles } from "@/components/layout/Page";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -17,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
@@ -137,7 +131,7 @@ const EditExpenseDialog = ({
       }}
     >
       <DialogTrigger asChild>
-        <button className="text-blue-400 hover:underline">Edit</button>
+        <Button variant="ghost" size="sm" className="text-primary hover:text-primary">Edit</Button>
       </DialogTrigger>
       <DialogContent className="w-[calc(100%-2rem)] max-w-md">
         <DialogHeader>
@@ -341,18 +335,14 @@ const Expenses = () => {
   };
 
   return (
-    <div className="py-10">
-      <Card className="w-[350px] sm:w-[450px] md:w-[600px]  mx-auto lg:ml-20 border border-gray-200">
-        <CardHeader>
-          <CardTitle>Add New Expense</CardTitle>
-          <CardDescription>
-            Add your expenses here. When adding an expense please select a
-            category
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
+    <div>
+      <PageHeader
+        title="My Expenses"
+        description="Record what you spend and look back through your history."
+      />
+      <Panel title="Add new expense" description="Pick the budget category the expense belongs to.">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 md:grid-cols-2">
               <FormField
                 name="description"
                 control={form.control}
@@ -383,7 +373,8 @@ const Expenses = () => {
                 name="date"
                 control={form.control}
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Date</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
@@ -456,7 +447,7 @@ const Expenses = () => {
                 )}
               />
 
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" disabled={isSubmitting} className="md:col-span-2 md:justify-self-start">
                 {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -468,12 +459,10 @@ const Expenses = () => {
               </Button>
             </form>
           </Form>
-        </CardContent>
-      </Card>
-      <div className="mx-auto lg:ml-20 ml-5 px-8 lg:pr-4">
-        <div className="relative overflow-x-auto shadow-md sm:rounded-lg mt-20 pb-10 px-5 border-y border-blue-500">
-          <div className="flex py-2 flex-col sm:flex-row flex-wrap space-y-4 sm:space-y-0 items-center justify-between pb-4">
-            <div className="mt-2">
+      </Panel>
+      <Panel className="mt-6" title="Expense history">
+          <div className="flex flex-col flex-wrap gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
               <Select
                 defaultValue=""
                 onValueChange={(value) => {
@@ -482,11 +471,11 @@ const Expenses = () => {
                 }}
               >
                 <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Select a Time" />
+                  <SelectValue placeholder="All time" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectLabel>Select Time</SelectLabel>
+                    <SelectLabel>Time range</SelectLabel>
                     <SelectItem value="last 7 days">Last 7 days</SelectItem>
                     <SelectItem value="last 30 days">Last 30 days</SelectItem>
                     <SelectItem value="last month">Last month</SelectItem>
@@ -500,10 +489,10 @@ const Expenses = () => {
             <label htmlFor="table-search" className="sr-only">
               Search
             </label>
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <div className="absolute inset-y-0 left-0 flex items-center ps-3 pointer-events-none">
                 <svg
-                  className="w-5 h-5 text-gray-500 dark:text-gray-400"
+                  className="w-4 h-4 text-muted-foreground"
                   aria-hidden="true"
                   fill="currentColor"
                   viewBox="0 0 20 20"
@@ -516,11 +505,11 @@ const Expenses = () => {
                   />
                 </svg>
               </div>
-              <input
+              <Input
                 type="text"
                 id="table-search"
-                className="block p-2 ps-10 text-sm text-gray-900 border border-gray-300 rounded-lg w-80 bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
-                placeholder="Search Category"
+                className="w-full ps-9 sm:w-72"
+                placeholder="Search category"
                 value={searchCategory || ""}
                 onChange={(e) => {
                   setSearchCategory(e.target.value);
@@ -530,93 +519,71 @@ const Expenses = () => {
             </div>
           </div>
 
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+          {/* The table scrolls sideways on small screens instead of being cut off. */}
+          <p className="sm:hidden text-xs text-muted-foreground pb-2">
+            Swipe the table sideways to see Details, Edit and Delete.
+          </p>
+          <div className={tableStyles.wrapper}>
+          <table className={`${tableStyles.table} min-w-[560px]`}>
+            <thead className={tableStyles.head}>
               <tr>
-                <th scope="col" className="px-6 py-3">
-                  Date
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Category
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Amount
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Details
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Edit
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Delete
-                </th>
+                <th scope="col" className={tableStyles.th}>Date</th>
+                <th scope="col" className={tableStyles.th}>Category</th>
+                <th scope="col" className={tableStyles.th}>Amount</th>
+                <th scope="col" className={`${tableStyles.th} text-right`}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-6">
-                    <Loader className="h-4 w-4 animate-spin mx-auto" />
+                  <td colSpan={4} className={tableStyles.empty}>
+                    <Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" />
                   </td>
                 </tr>
               ) : expenses.length > 0 ? (
                 expenses.map((expense, index) => (
-                  <tr
-                    key={expense._id}
-                    className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600"
-                  >
-                    <td className="px-6 py-4">{formatDate(expense.date)}</td>
-                    <td className="px-6 py-4">{expense.category}</td>
-                    <td className="px-6 py-4">${expense.amount}</td>
-                    <td className="px-6 py-4 text-blue-400">
+                  <tr key={expense._id} className={tableStyles.row}>
+                    <td className={tableStyles.td}>{formatDate(expense.date)}</td>
+                    <td className={tableStyles.td}>{expense.category}</td>
+                    <td className={tableStyles.td}>${Number(expense.amount || 0).toFixed(2)}</td>
+                    <td className={`${tableStyles.td} py-1.5`}>
+                      <div className="flex items-center justify-end gap-1">
                       <Dialog>
                         <DialogTrigger asChild>
-                          <button>See</button>
+                          <Button variant="ghost" size="sm" className="text-primary hover:text-primary">Details</Button>
                         </DialogTrigger>
-                        <DialogContent className="w-full">
+                        <DialogContent className="w-[calc(100%-2rem)] max-w-md">
                           <DialogHeader>
-                            <DialogTitle>See This Expense Details</DialogTitle>
-                            <DialogDescription>
-                              Description : {expense?.description}
+                            <DialogTitle>Expense details</DialogTitle>
+                            <DialogDescription className="break-words">
+                              {expense?.description}
                             </DialogDescription>
                           </DialogHeader>
-                          <div className="grid gap-4 py-2">
-                            <div>
-                              <p>
-                                <b>Expense Category : </b>
-                                {expense?.category}
-                              </p>
-                              <p>
-                                <b>Amount : </b>${expense?.amount}
-                              </p>
-                              <p>
-                                <b>Date : </b>
-                                {formatDate(expense.date)}
-                              </p>
-                            </div>
-                          </div>
+                          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 py-2 text-sm">
+                            <dt className="text-muted-foreground">Category</dt>
+                            <dd>{expense?.category}</dd>
+                            <dt className="text-muted-foreground">Amount</dt>
+                            <dd>${Number(expense?.amount || 0).toFixed(2)}</dd>
+                            <dt className="text-muted-foreground">Date</dt>
+                            <dd>{formatDate(expense.date)}</dd>
+                          </dl>
                         </DialogContent>
                       </Dialog>
-                    </td>
-                    <td className="px-6 py-4">
                       <EditExpenseDialog
                         expense={expense}
                         categories={budgetCategories?.categories ?? []}
                         onSaved={fetchUserExpenses}
                       />
-                    </td>
-                    <td className="px-6 py-4 text-red-600">
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <button aria-label="Delete expense" className="text-red-500">
-                            <RiDeleteBin6Line size={20} />
-                          </button>
+                          <Button variant="ghost" size="icon" aria-label="Delete expense" className="text-red-500 hover:bg-red-500/10 hover:text-red-500">
+                            <RiDeleteBin6Line size={18} />
+                          </Button>
                         </AlertDialogTrigger>
-                        <AlertDialogContent>
+                        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md">
                           <AlertDialogHeader>
-                            <AlertDialogTitle>
-                              Are you absolutely sure?
+                            <AlertDialogTitle className="text-xl">
+                              Delete this expense?
                             </AlertDialogTitle>
                             <AlertDialogDescription>
                               This action cannot be undone. This will
@@ -624,90 +591,38 @@ const Expenses = () => {
                               data from our servers.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
-                          <AlertDialogFooter>
+                          <AlertDialogFooter className="gap-2">
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => handleDeleteExpense(expense?._id)}
+                              className="bg-red-600 text-white hover:bg-red-700"
                             >
                               Delete
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                      </div>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-6 py-4 text-center dark:text-gray-50"
-                  >
+                  <td colSpan={4} className={tableStyles.empty}>
                     No expenses found. Add a new expense above.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-          <div className="flex justify-between items-center px-4 py-3 sm:px-6">
-            <div className="flex-1 flex justify-between sm:hidden">
-              <Button
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                className="bg-gray-500 text-white px-4 py-2 rounded-md"
-              >
-                Previous
-              </Button>
-              <Button
-                disabled={currentPage >= totalPages}
-                onClick={() =>
-                  setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                }
-                className="ml-3 bg-gray-500 text-white px-4 py-2 rounded-md"
-              >
-                Next
-              </Button>
-            </div>
-            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm text-gray-700">
-                  Showing page{" "}
-                  <span className="font-medium">{currentPage}</span> of{" "}
-                  <span className="font-medium">{totalPages}</span>
-                </p>
-              </div>
-              <div>
-                <nav
-                  className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px"
-                  aria-label="Pagination"
-                >
-                  <Button
-                    disabled={currentPage === 1}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(prev - 1, 1))
-                    }
-                    className="bg-gray-500 text-white px-4 py-2 rounded-l-md hover:bg-gray-600"
-                  >
-                    Previous
-                  </Button>
-                  <span className="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">
-                    Page {currentPage}
-                  </span>
-                  <Button
-                    disabled={currentPage >= totalPages}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                    }
-                    className="bg-gray-500 text-white px-4 py-2 rounded-r-md hover:bg-gray-600"
-                  >
-                    Next
-                  </Button>
-                </nav>
-              </div>
-            </div>
           </div>
-        </div>
-      </div>
+          <Pager
+            page={currentPage}
+            totalPages={totalPages}
+            onPrev={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+            onNext={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+          />
+      </Panel>
     </div>
   );
 };

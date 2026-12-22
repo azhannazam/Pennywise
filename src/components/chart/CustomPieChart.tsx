@@ -18,10 +18,12 @@ import {
   SelectValue,
 } from "../ui/select";
 import { months } from "@/constants";
+import { Panel } from "../layout/Page";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 
-const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042"];
+// Ten distinct colours, so categories don't share a colour until there are more than ten.
+const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#A78BFA", "#F472B6", "#22D3EE", "#A3E635", "#F87171", "#94A3B8"];
 
 const PieChartCom: React.FC<{ data: any[] }> = ({ data }) => {
   return (
@@ -41,7 +43,7 @@ const PieChartCom: React.FC<{ data: any[] }> = ({ data }) => {
             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
           ))}
         </Pie>
-        <Tooltip />
+        <Tooltip contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--popover-foreground))" }} />
         <Legend />
       </PieChart>
     </ResponsiveContainer>
@@ -79,21 +81,18 @@ const CustomPieChart: React.FC = () => {
   }, [fetchPieChartData]);
 
   return (
-    <div className="flex flex-col">
-      <div className="flex justify-between pt-2 px-2">
-        <div className="flex flex-col">
-          <h3 className="font-semibold dark:text-gray-400">
-           Total Transaction, {selectedMonth}
-          </h3>
-          <span>  ${totalExpense.toFixed(2)} </span>
-        </div>
+    <Panel
+      className="h-full"
+      title="Spending by category"
+      description={`${selectedMonth}: $${totalExpense.toFixed(2)} in total`}
+      action={
         <Select onValueChange={(value) => setSelectedMonth(value)}>
-          <SelectTrigger className="w-[130px] md:w-[150px] lg:w-[140px]">
-            <SelectValue placeholder="Select a Time" />
+          <SelectTrigger className="w-[150px]">
+            <SelectValue placeholder="Select a month" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectLabel>Time Range</SelectLabel>
+              <SelectLabel>Month</SelectLabel>
               {months?.map((month: string, index: number) => (
                 <SelectItem key={index} value={month}>
                   {month}
@@ -102,9 +101,10 @@ const CustomPieChart: React.FC = () => {
             </SelectGroup>
           </SelectContent>
         </Select>
-      </div>
+      }
+    >
       <PieChartCom data={data} />
-    </div>
+    </Panel>
   );
 };
 

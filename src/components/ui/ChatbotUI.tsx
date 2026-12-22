@@ -4,6 +4,9 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkles, Bot, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { PageHeader, Panel } from "@/components/layout/Page";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const prompts = [
   "Track my monthly expenses",
@@ -57,84 +60,84 @@ export default function FinanceAssistant() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-      className="min-h-screen bg-[#0F172A] text-white p-6 max-w-4xl mx-auto"
+      transition={{ duration: 0.35 }}
     >
-      <div className="text-center mb-6">
-        <h1 className="text-3xl font-bold text-purple-400 flex justify-center items-center gap-2">
-          <Bot size={28} className="text-purple-400" />
-          Pennywise AI Assistant
-        </h1>
-        <p className="text-sm text-gray-400 mt-2">Ask anything about your finances</p>
-      </div>
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2">
+            <Bot className="h-7 w-7 text-primary" />
+            AI Chatbot
+          </span>
+        }
+        description="Ask anything about budgeting, saving or investing."
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-        {prompts.map((item, i) => (
-          <motion.button
-            whileTap={{ scale: 0.95 }}
-            whileHover={{ scale: 1.03 }}
-            transition={{ type: "spring", stiffness: 300 }}
-            key={i}
-            className="bg-[#1E293B] hover:bg-purple-600 text-white p-4 rounded-md border border-slate-700 flex items-start gap-2 text-left disabled:opacity-60"
-            disabled={loading}
-            onClick={() => askBot(item)}
-          >
-            <Sparkles className="text-purple-300 mt-1" size={20} />
-            {item}
-          </motion.button>
-        ))}
-      </div>
-
-      <form onSubmit={handleSubmit} className="flex items-center gap-3 mb-4">
-        <input
-          maxLength={1000}
-          className="flex-1 min-w-0 p-3 rounded-md text-black outline-none"
-          placeholder="Enter your financial question..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button
-          type="submit"
-          disabled={loading || !query.trim()}
-          className="bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white px-4 py-2 rounded"
-        >
-          Ask
-        </button>
-      </form>
-
-      {loading && (
-        <div className="flex items-center gap-2 text-purple-300 mt-6 animate-pulse">
-          <Loader2 className="animate-spin" size={20} />
-          Thinking...
+      <Panel>
+        <p className="mb-3 text-sm font-medium text-muted-foreground">Try one of these</p>
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {prompts.map((item, i) => (
+            <button
+              key={i}
+              type="button"
+              className="flex items-start gap-2 rounded-lg border bg-background/40 p-3 text-left text-sm transition-colors hover:border-primary/60 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              disabled={loading}
+              onClick={() => askBot(item)}
+            >
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              {item}
+            </button>
+          ))}
         </div>
-      )}
 
-      {!loading && response && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="mt-6 p-4 bg-[#1E293B] rounded border border-purple-500"
-        >
-          <h2 className="text-lg font-semibold text-purple-400 mb-2">
-            📌 Answer:
-          </h2>
-          {/* Gemini answers in Markdown: render headings, lists and bold text properly. */}
-          <div className="text-white space-y-2 [&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:text-purple-200 [&_table]:w-full [&_td]:border [&_td]:border-slate-600 [&_td]:px-2 [&_th]:border [&_th]:border-slate-600 [&_th]:px-2 overflow-x-auto">
-            <ReactMarkdown>{response}</ReactMarkdown>
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <label htmlFor="chat-question" className="sr-only">
+            Your question
+          </label>
+          <Input
+            id="chat-question"
+            maxLength={1000}
+            className="flex-1 min-w-0"
+            placeholder="Enter your financial question..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <Button type="submit" disabled={loading || !query.trim()}>
+            Ask
+          </Button>
+        </form>
+
+        {loading && (
+          <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            Thinking...
           </div>
-        </motion.div>
-      )}
+        )}
 
-      {!loading && error && (
-        <div className="mt-6 p-4 rounded border border-red-500 bg-red-500/10 text-red-300" role="alert">
-          {error}
-        </div>
-      )}
+        {!loading && response && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            className="mt-6 rounded-lg border bg-background/40 p-4"
+          >
+            <h2 className="mb-2 text-sm font-semibold text-primary">Answer</h2>
+            {/* Gemini answers in Markdown: render headings, lists and bold text properly. */}
+            <div className="space-y-2 overflow-x-auto text-sm leading-relaxed text-foreground/90 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:text-foreground [&_table]:w-full [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2">
+              <ReactMarkdown>{response}</ReactMarkdown>
+            </div>
+          </motion.div>
+        )}
 
-      <p className="text-xs text-center mt-10 text-gray-400">
+        {!loading && error && (
+          <div className="mt-6 rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-400" role="alert">
+            {error}
+          </div>
+        )}
+      </Panel>
+
+      <p className="mt-4 text-center text-xs text-muted-foreground">
         Content is generated by AI and is for reference only.
       </p>
     </motion.div>
