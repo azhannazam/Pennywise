@@ -1,7 +1,7 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import { json, requireUser } from "@/lib/apiAuth";
+import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
 import { parseExpenseDate } from "@/lib/budget";
 import BudgetModel from "@/model/Budget";
 import ExpenseModel from "@/model/Expense";
@@ -28,7 +28,9 @@ export async function PUT(
       return json({ success: false, message: "Expense not found" }, 404);
     }
 
-    const { description, amount, date, category } = await request.json();
+    const body = await readJson(request);
+    if (!body) return badJson();
+    const { description, amount, date, category } = body as Record<string, any>;
 
     if (amount !== undefined) {
       const value = Number(amount);
@@ -38,8 +40,8 @@ export async function PUT(
       expense.amount = value;
     }
 
-    if (date !== undefined && date !== "") {
-      const parsed = parseExpenseDate(date);
+    if (date !== undefined) {
+      const parsed = date === null || date === "" ? null : parseExpenseDate(date);
       if (!parsed) {
         return json({ success: false, message: "Invalid date" }, 400);
       }

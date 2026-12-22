@@ -1,7 +1,7 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import { json, requireUser } from "@/lib/apiAuth";
+import { badJson, escapeRegex, json, readJson, requireUser } from "@/lib/apiAuth";
 import BudgetModel from "@/model/Budget";
 import { budgetSchema } from "@/schemas/budgetSchema";
 
@@ -11,7 +11,9 @@ export async function POST(req: Request) {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    const parsed = budgetSchema.safeParse(await req.json());
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const parsed = budgetSchema.safeParse(body);
     if (!parsed.success) {
       return json(
         { success: false, message: parsed.error.issues[0].message },
@@ -21,30 +23,51 @@ export async function POST(req: Request) {
     const name = parsed.data.name.trim();
     const { limit } = parsed.data;
 
-    let budget = await BudgetModel.findOne({ user: auth.userId });
-
-    if (budget) {
-      const exists = budget.categories.some(
-        (c) => c.name.toLowerCase() === name.toLowerCase()
+    // 1) Make sure the user has a budget document. Upsert is atomic, and the unique
+    //    index on `user` turns a parallel duplicate insert into an error we retry once.
+    const now = new Date();
+    const ensureBudget = () =>
+      BudgetModel.updateOne(
+        { user: auth.userId },
+        {
+          $setOnInsert: {
+            user: auth.userId,
+            month: now.toLocaleString("en-US", { month: "long" }),
+            year: now.getFullYear(),
+            categories: [],
+          },
+        },
+        { upsert: true }
       );
-      if (exists) {
-        return json(
-          { success: false, message: "A category with this name already exists." },
-          400
-        );
-      }
-      budget.categories.unshift({ name, limit, spent: 0 });
-    } else {
-      const now = new Date();
-      budget = new BudgetModel({
-        user: auth.userId,
-        month: now.toLocaleString("en-US", { month: "long" }),
-        year: now.getFullYear(),
-        categories: [{ name, limit, spent: 0 }],
-      });
+    try {
+      await ensureBudget();
+    } catch (e) {
+      if ((e as { code?: number }).code !== 11000) throw e;
+      await ensureBudget();
     }
 
-    await budget.save();
+    // 2) Add the category only if no category with the same name (any letter case)
+    //    exists. Doing the check inside the update makes it safe for parallel requests.
+    const budget = await BudgetModel.findOneAndUpdate(
+      {
+        user: auth.userId,
+        "categories.name": {
+          $not: new RegExp(`^${escapeRegex(name)}$`, "i"),
+        },
+      },
+      {
+        $push: {
+          categories: { $each: [{ name, limit, spent: 0 }], $position: 0 },
+        },
+      },
+      { new: true }
+    );
+    if (!budget) {
+      return json(
+        { success: false, message: "A category with this name already exists." },
+        400
+      );
+    }
 
     return json(
       { success: true, message: "Budget category created", budget },

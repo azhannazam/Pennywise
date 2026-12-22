@@ -112,7 +112,7 @@ const MyProfile = () => {
 
       // Refresh the login session so the new username shows everywhere straight away.
       if (data.username && data.username !== session?.user?.username) {
-        await update({ username: data.username });
+        await update();
       }
 
       setIsSubmitting(false);

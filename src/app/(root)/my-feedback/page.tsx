@@ -46,9 +46,11 @@ const MyFeedBack = () => {
     }
     setIsSubmitting(true);
     try {
+      // Send the calendar days as "YYYY-MM-DD" so the server matches whole days.
+      const day = (d: Date) => format(d, "yyyy-MM-dd");
       const response = await axios.post("/api/feedback", {
-        startDate,
-        endDate,
+        startDate: day(startDate),
+        endDate: day(endDate),
       });
 
       if (response.data.success) {

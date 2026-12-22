@@ -50,9 +50,11 @@ export async function POST(req: Request) {
     // Extract budget details from req.body
     const { startDate, endDate } = await req.json();
 
-    // Convert startDate and endDate to Date objects
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    // Dates arrive as "YYYY-MM-DD". Expenses are stored at UTC midnight of their day,
+    // so compare whole UTC days: [start day 00:00, day after end 00:00).
+    const isDay = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const start = new Date(isDay(startDate) ? `${startDate}T00:00:00.000Z` : NaN);
+    const end = new Date(isDay(endDate) ? `${endDate}T00:00:00.000Z` : NaN);
 
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
       return new Response(
@@ -60,10 +62,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    // Include the whole end day.
-    end.setHours(23, 59, 59, 999);
-
-    if (end <= start) {
+    if (end < start) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -80,7 +79,7 @@ export async function POST(req: Request) {
           user: ownerId,
           date: {
             $gte: start,
-            $lte: end,
+            $lt: new Date(end.getTime() + 86400000),
           },
         },
       },

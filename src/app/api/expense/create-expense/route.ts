@@ -1,7 +1,7 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import { json, monthRange, requireUser } from "@/lib/apiAuth";
+import { badJson, json, monthRange, readJson, requireUser } from "@/lib/apiAuth";
 import { parseExpenseDate, spentByCategory } from "@/lib/budget";
 import BudgetModel from "@/model/Budget";
 import ExpenseModel from "@/model/Expense";
@@ -13,7 +13,9 @@ export async function POST(req: Request) {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    const { description, amount, date, category } = await req.json();
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { description, amount, date, category } = body as Record<string, any>;
 
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
@@ -45,9 +47,6 @@ export async function POST(req: Request) {
       expenseDate.getUTCMonth() + 1
     ).padStart(2, "0")}`;
     const { start, end } = monthRange(month);
-    const spentBefore =
-      (await spentByCategory(auth.userId, start, end)).get(category) ?? 0;
-
     const newExpense = await ExpenseModel.create({
       user: auth.userId,
       description: typeof description === "string" ? description.trim() : "",
@@ -57,8 +56,12 @@ export async function POST(req: Request) {
     });
 
     // Notify only at the moment the limit is crossed, not on every later expense.
+    // The total is read AFTER saving, so two expenses saved at the same moment
+    // can't both miss the crossing (at worst both report it).
     const limit = budgetCategory.limit;
-    const spentAfter = spentBefore + value;
+    const spentAfter =
+      (await spentByCategory(auth.userId, start, end)).get(category) ?? value;
+    const spentBefore = spentAfter - value;
     if (limit > 0 && spentBefore < limit && spentAfter >= limit) {
       await NotificationModel.create({
         user: auth.userId,

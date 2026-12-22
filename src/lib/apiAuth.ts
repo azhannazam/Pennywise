@@ -12,6 +12,22 @@ export function json(body: unknown, status = 200) {
   });
 }
 
+/**
+ * Reads a JSON object body. Returns null for an empty, malformed or non-object body,
+ * so routes can answer 400 instead of crashing with a 500.
+ */
+export async function readJson(req: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const body = await req.json();
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+export const badJson = () =>
+  json({ success: false, message: "Invalid request body" }, 400);
+
 type AuthResult =
   | {
       ok: true;

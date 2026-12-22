@@ -1,7 +1,7 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import { json, requireUser } from "@/lib/apiAuth";
+import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
 import UserModel from "@/model/User";
 import { usernameValidation } from "@/schemas/signUpSchema";
 
@@ -12,7 +12,9 @@ export async function PUT(req: Request) {
     if (!auth.ok) return auth.response;
     const { user } = auth;
 
-    const { fullName, username, monthlySalary } = await req.json();
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { fullName, username, monthlySalary } = body as Record<string, any>;
 
     if (typeof fullName === "string" && fullName.trim()) {
       user.fullName = fullName.trim();

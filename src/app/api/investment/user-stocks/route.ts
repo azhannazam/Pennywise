@@ -42,10 +42,10 @@ export async function GET(req: Request) {
     return new Response(
       JSON.stringify({
         success: true,
-        message: "Stock added successfully",
+        message: "Stocks fetched successfully",
         data: stockDocument,
       }),
-      { status: 201 }
+      { status: 200 }
     );
   } catch (error) {
     console.error("Error creating or updating stock:", error);

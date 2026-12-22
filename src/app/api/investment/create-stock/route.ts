@@ -52,22 +52,13 @@ export async function POST(req: Request) {
         );
       }
   
-      // Check if a stock document exists for the user
-      let stockDocument = await StockModel.findOne({ user: ownerId });
-  
-      if (stockDocument) {
-        // Add the new stock to the existing document
-        stockDocument.stocks.push({ symbol, price, volume });
-        await stockDocument.save();
-      } else {
-        // Create a new stock document for the user
-        stockDocument = new StockModel({
-          user: ownerId,
-          stocks: [{ symbol, price, volume }],
-        });
-        await stockDocument.save();
-      }
-  
+      // One atomic upsert: safe even if the user submits twice at the same moment.
+      const stockDocument = await StockModel.findOneAndUpdate(
+        { user: ownerId },
+        { $push: { stocks: { symbol, price, volume } } },
+        { upsert: true, new: true }
+      );
+
       return new Response(
         JSON.stringify({
           success: true,

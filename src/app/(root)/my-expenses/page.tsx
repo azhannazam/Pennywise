@@ -407,14 +407,9 @@ const Expenses = () => {
                           selected={date}
                           onSelect={(selectedDate) => {
                             if (selectedDate) {
-                              const localDate = new Date(
-                                selectedDate.getTime() -
-                                  selectedDate.getTimezoneOffset() * 60000
-                              );
-                              setDate(localDate);
-                              field.onChange(
-                                localDate.toISOString().split("T")[0]
-                              ); // Send only the date part (YYYY-MM-DD)
+                              // Show the picked day and send that same calendar day.
+                              setDate(selectedDate);
+                              field.onChange(format(selectedDate, "yyyy-MM-dd"));
                             }
                           }}
                           initialFocus

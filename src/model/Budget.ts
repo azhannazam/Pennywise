@@ -19,6 +19,8 @@ const BudgetSchema: Schema<Budget> = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      // One budget document per user (stops parallel requests creating duplicates).
+      unique: true,
     },
     month: {
       type: String,

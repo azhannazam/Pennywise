@@ -87,9 +87,12 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user, account, profile, trigger, session }) {
-      // Profile page calls update({ username }) after a username change.
-      if (trigger === "update" && typeof session?.username === "string") {
-        token.username = session.username;
+      // Profile page calls update() after a username change. Re-read the name from
+      // the database instead of trusting whatever the browser sent.
+      if (trigger === "update" && token._id) {
+        await dbConnect();
+        const fresh = await UserModel.findById(token._id).select("username");
+        if (fresh) token.username = fresh.username;
       }
      // console.log('JWT Callback:', { token, user, account, profile });
       if (user) {

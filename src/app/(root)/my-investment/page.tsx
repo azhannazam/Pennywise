@@ -90,6 +90,50 @@ const NewsImage = ({
   );
 };
 
+// Rows for the stock "Details" dialog. Live data has price/change/volume; the built-in
+// sample data also has company details. Only fields that exist are shown.
+const StockDetails = ({ stock }: { stock: any }) => {
+  const d = stock?.details ?? {};
+  const rows = (
+    [
+      ["Price", stock?.price ? `$${stock.price}` : undefined],
+      ["Change", stock?.change_amount ? `${stock.change_amount} (${stock.change_percentage ?? ""})` : undefined],
+      ["Volume", stock?.volume],
+      ["Name", d.Name],
+      ["Asset type", d.AssetType],
+      ["Sector", d.Sector],
+      ["Industry", d.Industry],
+      ["Country", d.Country],
+      ["Currency", d.Currency],
+      ["Address", d.Address],
+    ] as [string, string | undefined][]
+  ).filter(([, v]) => v !== undefined && v !== null && v !== "");
+
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex gap-5">
+          <b className="w-24 flex-shrink-0">{label}:</b>
+          <p className="break-words">{value}</p>
+        </div>
+      ))}
+      {d.OfficialSite && (
+        <a href={d.OfficialSite} target="_blank" rel="noopener noreferrer" className="underline text-blue-600">
+          Official website
+        </a>
+      )}
+      <a
+        href={`https://finance.yahoo.com/quote/${encodeURIComponent(stock?.ticker ?? "")}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline text-blue-600"
+      >
+        View live quote on Yahoo Finance
+      </a>
+    </div>
+  );
+};
+
 const MyInvestment = () => {
   const [investmentData, setInvestmentData] = useState<any>({});
   // True when live market data is unavailable and the built-in sample is shown.
@@ -516,54 +560,7 @@ const MyInvestment = () => {
                                       stock name, company name, address etc
                                     </DialogDescription>
                                   </DialogHeader>
-                                  <div className="flex flex-col gap-3 text-sm">
-                                    <div className="flex gap-5">
-                                      <b>Change: </b>{" "}
-                                      <p>{stock?.change_amount ?? "—"} ({stock?.change_percentage ?? "—"})</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock Name: </b>{" "}
-                                      <p>{stock?.details?.Name ?? "—"}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock Symbol: </b>{" "}
-                                      <p>{stock?.details?.Symbol}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock AssetType: </b>{" "}
-                                      <p>{stock?.details?.AssetType}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock Industry: </b>{" "}
-                                      <p>{stock?.details?.Industry}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock County: </b>{" "}
-                                      <p>{stock?.details?.Country}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock Currency: </b>{" "}
-                                      <p>{stock?.details?.Currency}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock Sector: </b>{" "}
-                                      <p>{stock?.details?.Sector}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock Address: </b>{" "}
-                                      <p>{stock?.details?.Address}</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock OfficialSite: </b>{" "}
-                                      <a
-                                        href={stock?.details?.OfficialSite}
-                                        target="_blank" rel="noopener noreferrer"
-                                        className="underline text-blue-600"
-                                      >
-                                        Official Website
-                                      </a>
-                                    </div>
-                                  </div>
+                                  <StockDetails stock={stock} />
                                 </DialogContent>
                               </Dialog>
                             </td>
@@ -634,54 +631,7 @@ const MyInvestment = () => {
                                     stock name, company name, address etc
                                   </DialogDescription>
                                 </DialogHeader>
-                                <div className="flex flex-col gap-3 text-sm">
-                                  <div className="flex gap-5">
-                                    <b>Change: </b>{" "}
-                                      <p>{stock?.change_amount ?? "—"} ({stock?.change_percentage ?? "—"})</p>
-                                    </div>
-                                    <div className="flex gap-5">
-                                      <b>Stock Name: </b>{" "}
-                                    <p>{stock?.details?.Name ?? "—"}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock Symbol: </b>{" "}
-                                    <p>{stock?.details?.Symbol}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock AssetType: </b>{" "}
-                                    <p>{stock?.details?.AssetType}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock Industry: </b>{" "}
-                                    <p>{stock?.details?.Industry}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock County: </b>{" "}
-                                    <p>{stock?.details?.Country}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock Currency: </b>{" "}
-                                    <p>{stock?.details?.Currency}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock Sector: </b>{" "}
-                                    <p>{stock?.details?.Sector}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock Address: </b>{" "}
-                                    <p>{stock?.details?.Address}</p>
-                                  </div>
-                                  <div className="flex gap-5">
-                                    <b>Stock OfficialSite: </b>{" "}
-                                    <a
-                                      href={stock?.details?.OfficialSite}
-                                      target="_blank" rel="noopener noreferrer"
-                                      className="underline text-blue-600"
-                                    >
-                                      Official Website
-                                    </a>
-                                  </div>
-                                </div>
+                                <StockDetails stock={stock} />
                               </DialogContent>
                             </Dialog>
                           </td>

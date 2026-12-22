@@ -1,7 +1,7 @@
 // Always run per request: these routes read the user session or live data.
 export const dynamic = "force-dynamic";
 
-import { json, requireUser } from "@/lib/apiAuth";
+import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
 import BudgetModel from "@/model/Budget";
 
 // PUT /api/budget/reset-budget  { category, limit }  — changes a category's limit.
@@ -11,7 +11,9 @@ export async function PUT(req: Request) {
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    const { category, limit } = await req.json();
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { category, limit } = body as Record<string, any>;
     const newLimit = Number(limit);
     if (typeof category !== "string" || !Number.isFinite(newLimit) || newLimit <= 0) {
       return json(

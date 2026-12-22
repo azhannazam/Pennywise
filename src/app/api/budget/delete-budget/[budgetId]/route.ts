@@ -31,9 +31,13 @@ export async function DELETE(
       return json({ success: false, message: "Budget not found" }, 404);
     }
 
+    const before = budget.categories.length;
     budget.categories = budget.categories.filter(
       (category) => category.name !== categoryName
     );
+    if (budget.categories.length === before) {
+      return json({ success: false, message: "Category not found" }, 404);
+    }
     await budget.save();
 
     return json({ success: true, message: "Budget category deleted" });
