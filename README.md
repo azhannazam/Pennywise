@@ -182,4 +182,4 @@ The answers from Gemini were not scored. They depend on the model Google serves,
 
 ## Licence
 
-No licence has been chosen yet, so the usual copyright rules apply. The survey files in `ml-model-training/` contain no respondents' names.
+[MIT](LICENSE). The data in the screenshots is sample data, and the survey files in `ml-model-training/` contain no respondents' names.

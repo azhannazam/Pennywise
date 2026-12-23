@@ -190,7 +190,7 @@ const Header = () => {
             <DropdownMenuTrigger asChild>
               <button aria-label="Account menu" className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-primary shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                 <Image
-                  src={userDetails?.avatar || "/ava1.webp"} // replace with your image path
+                  src={userDetails?.avatar || "/avatar-default.svg"}
                   alt=""
                   width={64}
                   height={64}

@@ -231,7 +231,7 @@ const MyProfile = () => {
               </CardDescription>
               <div className="relative mx-auto mt-2 h-24 w-24">
                 <Image
-                  src={userDetails?.avatar || "/profile-pic.png"} // replace with your image path
+                  src={userDetails?.avatar || "/avatar-default.svg"}
                   alt="User Avatar"
                   width={64}
                   height={64}
