@@ -2066,7 +2066,8 @@ const MODEL_FEATURE_LOG_PROB = [
 // ============================================================================
 
 
-// English Stop Words (matching scikit-learn's default 'english' list for TfidfVectorizer)
+// English stop words removed from questions. Not exactly scikit-learn's list, but words
+// outside the trained vocabulary are ignored anyway, so the predictions match the Python model.
 const ENGLISH_STOP_WORDS = new Set([
   "a", "about", "above", "after", "again", "against", "all", "am", "an", "and", "any", "are", "aren't", "as", "at",
   "be", "because", "been", "before", "being", "below", "between", "both", "but", "by", "can't", "cannot", "could",

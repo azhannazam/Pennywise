@@ -12,6 +12,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import axios, { AxiosError } from "axios";
+import { money } from "@/lib/utils";
 import { ApiResponse } from "@/types/ApiResponse";
 
 interface BarChartProps {
@@ -30,8 +31,8 @@ const CustomTooltip = ({ active, payload }: any) => {
     return (
       <div className="custom-tooltip rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md">
         <p className="label">{`Period: ${payload[0].payload.name}`}</p>
-        <p>{`Expenses: $${payload[0].value}`}</p>
-        <p>{`Savings: $${payload[1]?.value ?? 0}`}</p>
+        <p>{`Expenses: ${money(payload[0].value)}`}</p>
+        <p>{`Savings: ${money(payload[1]?.value ?? 0)}`}</p>
       </div>
     );
   }

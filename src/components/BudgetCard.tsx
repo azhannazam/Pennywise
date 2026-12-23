@@ -1,8 +1,8 @@
-import { money } from "@/lib/utils";
 // components/BudgetCard.tsx
 // This component displays an individual budget category with a progress bar and status.
 
 import React from 'react';
+import { money } from "@/lib/utils";
 import { Card, CardContent } from './ui/card'; // Ensure CardContent is imported
 
 // Define the interface for a single budget item for better type safety

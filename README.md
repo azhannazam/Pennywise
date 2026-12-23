@@ -31,7 +31,7 @@ flowchart LR
   N --> X["Cloudinary, Gmail, Google sign-in<br/>avatars, email codes, login"]
 ```
 
-Every API route checks the login session and only reads or changes the data of the user who is signed in. Keys for the outside services stay on the server.
+Every API route that reads or changes user data checks the login session and only touches the data of the user who is signed in. Only sign-up, the email code check and login are open. Keys for the outside services stay on the server.
 
 ## 4. Features
 
@@ -41,7 +41,7 @@ Every API route checks the login session and only reads or changes the data of t
 - **AI Feedback** for any period you choose.
 - **AI Chatbot** with suggested questions.
 - **Investments**: today's biggest market movers, news about the stocks you own, and your own list of stocks.
-- **Accounts** with email and password (verified by a code sent by email) or Google sign-in, a profile with salary and currency, a profile picture and a password change. Repeated wrong passwords lock the account for a while.
+- **Accounts** with email and password (verified by a code sent by email) or Google sign-in, a profile with name and monthly salary, a profile picture and a password change. Repeated wrong passwords lock the account for a while.
 
 | | |
 |---|---|
@@ -79,7 +79,7 @@ All of it is free to use:
 
 ## 6. Installation
 
-You need [Node.js](https://nodejs.org) 20 or newer and [Git](https://git-scm.com).
+You need [Node.js](https://nodejs.org) 20.19 or newer (22 LTS recommended) and [Git](https://git-scm.com).
 
 ```bash
 git clone https://github.com/azhannazam/Pennywise.git
@@ -87,12 +87,12 @@ cd Pennywise
 npm install
 ```
 
-Copy `.env.example` to `.env` and fill it in. Every line in that file says where to get the value. Only `MONGODB_URI` and `NEXTAUTH_SECRET` are needed to start:
+Copy `.env.example` to `.env` and fill it in. Every line in that file says where to get the value. To start and sign in you need at least `MONGODB_URI`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, and either the email settings (to receive the sign-up code) or the Google settings:
 
 | Setting | Needed for |
 |---|---|
 | `MONGODB_URI` | Everything. Create a free M0 cluster on MongoDB Atlas and copy its connection string. |
-| `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Login. The secret is any long random string, e.g. from `npx auth secret`. |
+| `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Login. The secret is any long random string; `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` prints one. |
 | `EMAIL_USER`, `EMAIL_PASS` | The code that verifies a new account. Use a Gmail address and a Gmail App Password. |
 | `GEMINI_API_KEY` | AI Feedback and the AI Chatbot. Create a free key at [Google AI Studio](https://aistudio.google.com/apikey). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google". |
@@ -176,7 +176,7 @@ The answers from Gemini were not scored. They depend on the model Google serves,
 - **The free AI limit can run out.** When Google's free limit for the model is reached, AI Feedback and the chatbot say so and ask you to try again later. Another model can be set with `GEMINI_MODEL`.
 - **Market data is delayed and limited.** The free Alpha Vantage plan allows 25 requests a day, so market movers are refreshed every 6 hours.
 - The classifier knows three kinds of question and English only. Other questions still get an answer, with general instructions.
-- Most pages show money with a dollar sign; only AI Feedback uses the currency chosen in the profile. There is no bank import, so expenses are entered by hand.
+- All amounts are in US dollars; there is no currency setting yet. There is no bank import, so expenses are entered by hand.
 - The app has a dark theme only.
 - Possible next steps: import of bank statements (CSV), currencies in the interface, a light theme, automated tests, and a larger, more varied question set for the classifier.
 

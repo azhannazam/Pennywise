@@ -13,7 +13,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { cn } from "@/lib/utils";
+import { cn, money } from "@/lib/utils";
 import { sidebarLinks } from "@/constants";
 import {
   DropdownMenu,
@@ -154,11 +154,11 @@ const Header = () => {
                         key={notifciation?._id}
                         className="pt-1 pb-4 border-b"
                       >
-                        <p>Budget limit of {notifciation?.name} been reached</p>
+                        <p>Budget limit of {notifciation?.name} has been reached</p>
                         <div className="flex justify-between">
-                          <span>${notifciation?.spent} spent</span>
+                          <span>{money(notifciation?.spent)} spent</span>
                           <span className="pr-8">
-                            ${notifciation?.limit} budget
+                            {money(notifciation?.limit)} budget
                           </span>
                         </div>
                       </div>
