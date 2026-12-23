@@ -22,6 +22,7 @@ import { stockData } from "@/constants";
 import { useToast } from "../ui/use-toast";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
+import { Panel } from "../layout/Page";
 
 type StockItem = {
   ticker: string;
@@ -70,7 +71,7 @@ const CustomTooltip = ({
     if (active && payload && payload.length) {
       const { name, price, volume } = payload[0].payload;
       return (
-        <div className="custom-tooltip text-slate-200 bg-gray-700 p-2 border rounded">
+        <div className="custom-tooltip rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md">
           <p className="label">Ticker: {name}</p>
           <p className="intro">Price: ${price}</p>
           <p className="desc">Volume: {volume}</p>
@@ -95,26 +96,31 @@ const MarketLineChart: React.FC<{
   return (
     <ResponsiveContainer width="100%" minHeight={300}>
       <LineChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="name" />
-        <YAxis tickFormatter={formatYAxisTick} />
+        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <XAxis dataKey="name" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
+        {/* Volume (millions) and price (dollars) differ hugely, so each has its own axis. */}
+        <YAxis yAxisId="volume" tickFormatter={formatYAxisTick} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
+        <YAxis yAxisId="price" orientation="right" tickFormatter={(v) => `$${v}`} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
         <Tooltip content={CustomTooltip} />
         <Legend />
         <Line
+          yAxisId="price"
           type="monotone"
           dataKey="price"
-          stroke="#8884d8"
-          activeDot={{ r: 8 }}
+          stroke="#3b82f6"
+          strokeWidth={2}
+          activeDot={{ r: 6 }}
         />
-        <Line type="monotone" dataKey="volume" stroke="#82ca9d" />
+        <Line yAxisId="volume" type="monotone" dataKey="volume" stroke="#94a3b8" />
       </LineChart>
     </ResponsiveContainer>
   );
 };
 
 // Main component
-const MarketTrendChart: React.FC<{ investmentData: StockData }> = ({
+const MarketTrendChart: React.FC<{ investmentData: StockData; notice?: React.ReactNode }> = ({
   investmentData,
+  notice,
 }) => {
 
   const [stockCategory, setStockCategory] = useState<StockCategory>("topGainers");
@@ -124,26 +130,30 @@ const MarketTrendChart: React.FC<{ investmentData: StockData }> = ({
  
 
   return (
-    <div className="flex flex-col w-full">
-      <div className="flex justify-between py-5 px-2">
-        <div className="text-sm">Market Trends (Top Gainers and Top Losers )Stock Chart</div>
+    <Panel
+      className="h-full"
+      title="Market trends"
+      description="Price and volume of today's biggest movers."
+      action={
         <Select
           onValueChange={(value) => setStockCategory(value as StockCategory)}
         >
-          <SelectTrigger className="w-[130px] md:w-[150px] lg:w-[140px]">
-            <SelectValue placeholder="Select a Category" />
+          <SelectTrigger className="w-[150px]">
+            <SelectValue placeholder="Top gainers" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectLabel>Stock</SelectLabel>
-              <SelectItem value="topGainers">Top Gainers</SelectItem>
-              <SelectItem value="topLosers">Top Losers</SelectItem>
+              <SelectLabel>Stocks</SelectLabel>
+              <SelectItem value="topGainers">Top gainers</SelectItem>
+              <SelectItem value="topLosers">Top losers</SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
-      </div>
-      <MarketLineChart  data={chartData} />
-    </div>
+      }
+    >
+      {notice}
+      <MarketLineChart data={chartData} />
+    </Panel>
   );
 };
 

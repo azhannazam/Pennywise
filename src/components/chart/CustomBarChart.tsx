@@ -12,6 +12,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import axios, { AxiosError } from "axios";
+import { money } from "@/lib/utils";
 import { ApiResponse } from "@/types/ApiResponse";
 
 interface BarChartProps {
@@ -28,10 +29,10 @@ interface ChartData {
 const CustomTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
     return (
-      <div className="custom-tooltip" style={{ backgroundColor: "#36454F", padding: "10px", border: "1px solid #cccc" }}>
+      <div className="custom-tooltip rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md">
         <p className="label">{`Period: ${payload[0].payload.name}`}</p>
-        <p>{`Expenses: $${payload[0].value}`}</p>
-        <p>{`Savings: $${payload[1].value}`}</p>
+        <p>{`Expenses: ${money(payload[0].value)}`}</p>
+        <p>{`Savings: ${money(payload[1]?.value ?? 0)}`}</p>
       </div>
     );
   }
@@ -63,13 +64,13 @@ const CustomBarChart: React.FC<BarChartProps> = ({ range }) => {
   return (
     <ResponsiveContainer width="100%" minHeight={300}>
       <BarChart data={chartData}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="name" />
-        <YAxis />
+        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <XAxis dataKey="name" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
+        <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
         <Tooltip content={<CustomTooltip />} />
         <Legend />
-        <Bar dataKey="expenses" fill="#82ca9d" />
-        <Bar dataKey="savings" fill="#8884d8" />
+        <Bar dataKey="expenses" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="savings" fill="#22c55e" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

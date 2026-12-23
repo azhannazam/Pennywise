@@ -1,3 +1,7 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+import { badJson, readJson } from "@/lib/apiAuth";
+
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
@@ -6,9 +10,8 @@ import UserModel from "@/model/User";
 import StockModel from "@/model/Stock";
 
 export async function POST(req: Request) {
-    await dbConnect();
-  
     try {
+      await dbConnect();
       const session = await getServerSession(authOptions);
       const _user: User = session?.user;
   
@@ -34,34 +37,29 @@ export async function POST(req: Request) {
       }
   
       // Extract stock details from req.body
-      const { symbol, price, volume } = await req.json();
+      const body = await readJson(req);
+      if (!body) return badJson();
+      const symbol = String(body.symbol ?? "").trim().toUpperCase();
+      const price = Number(body.price);
+      const volume = Number(body.volume);
   
-      if (!symbol || !price || !volume) {
+      if (!symbol || !(price > 0) || !(volume > 0)) {
         return new Response(
           JSON.stringify({
             success: false,
-            message: "symbol, price, and volume are required",
+            message: "Symbol, a price above 0 and a volume above 0 are required",
           }),
           { status: 400 }
         );
       }
   
-      // Check if a stock document exists for the user
-      let stockDocument = await StockModel.findOne({ user: ownerId });
-  
-      if (stockDocument) {
-        // Add the new stock to the existing document
-        stockDocument.stocks.push({ symbol, price, volume });
-        await stockDocument.save();
-      } else {
-        // Create a new stock document for the user
-        stockDocument = new StockModel({
-          user: ownerId,
-          stocks: [{ symbol, price, volume }],
-        });
-        await stockDocument.save();
-      }
-  
+      // One atomic upsert: safe even if the user submits twice at the same moment.
+      const stockDocument = await StockModel.findOneAndUpdate(
+        { user: ownerId },
+        { $push: { stocks: { symbol, price, volume } } },
+        { upsert: true, returnDocument: "after" }
+      );
+
       return new Response(
         JSON.stringify({
           success: true,

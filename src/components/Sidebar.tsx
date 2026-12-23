@@ -15,8 +15,8 @@ const Sidebar = () => {
   
 
   return (
-    <aside className="hidden h-full lg:block bg-slate-50 dark:bg-gray-900 border-x border-gray-300 p-4 w-64">
-      <nav className="space-y-4">
+    <aside className="hidden h-full lg:block shrink-0 bg-background border-r p-4 w-64">
+      <nav className="space-y-1.5">
         {sidebarLinks.map((item) => {
           const isActive =
             pathname === item.route || pathname.startsWith(`${item.route}/`);
@@ -26,10 +26,10 @@ const Sidebar = () => {
               href={item.route}
               key={item.label}
               className={cn(
-                "flex items-center p-3 rounded-lg space-x-4 transition-all duration-200",
+                "flex items-center p-3 rounded-lg space-x-4 transition-colors duration-200",
                 {
-                  "bg-gradient-to-r from-slate-100 to-slate-300 dark:from-slate-600 dark:to-slate-800": isActive,
-                  "hover:bg-slate-300 dark:hover:bg-slate-700": !isActive,
+                  "bg-primary/15 text-primary ring-1 ring-inset ring-primary/30": isActive,
+                  "text-muted-foreground hover:bg-muted hover:text-foreground": !isActive,
                 }
               )}
             >
@@ -39,16 +39,11 @@ const Sidebar = () => {
                   alt={item.label}
                   width={30}
                   height={30}
-                  className={cn("transition-all duration-200", {
-                    "brightness-200 invert": isActive,
-                  })}
+                  className="transition-all duration-200"
                 />
               </div>
               <p
-                className={cn("text-sm font-medium", {
-                  "text-gray-700 dark:text-gray-100": isActive,
-                  "text-gray-800 dark:text-gray-300": !isActive,
-                })}
+                className="text-sm font-medium"
               >
                 {item.label}
               </p>

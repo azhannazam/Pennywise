@@ -12,7 +12,9 @@ const uploadToCloudinary = (
     cloudinary.uploader
       .upload(fileUri, {
         invalidate: true,
-        resource_type: "auto",
+        // Images only: "auto" would also accept HTML, PDFs, video and other files.
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp", "gif"],
         filename_override: fileName,
         folder: "fintech", // any sub-folder name in your cloud
         use_filename: true,

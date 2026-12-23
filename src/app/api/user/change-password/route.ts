@@ -1,3 +1,7 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+import { badJson, readJson } from "@/lib/apiAuth";
+
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
@@ -6,9 +10,8 @@ import UserModel from "@/model/User";
 import bcrypt from "bcryptjs";
 
 export async function PUT(req: Request) {
-    await dbConnect();
-  
     try {
+      await dbConnect();
       const session = await getServerSession(authOptions);
       const _user: User = session?.user;
   
@@ -34,7 +37,31 @@ export async function PUT(req: Request) {
       }
   
       // Extract the fields from the request body
-      const { currentPassword, newPassword } = await req.json();
+      const body = await readJson(req);
+      if (!body) return badJson();
+      const { currentPassword, newPassword } = body as Record<string, any>;
+      if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
+        return badJson();
+      }
+      if (newPassword.trim().length < 6) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: "New password must be at least 6 characters",
+          }),
+          { status: 400 }
+        );
+      }
+      // Accounts created with Google sign-in have no password to compare against.
+      if (!user.password) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: "This account signs in with Google and has no password to change",
+          }),
+          { status: 400 }
+        );
+      }
   
       // Verify current password
       const isMatch = await bcrypt.compare(currentPassword, user.password);

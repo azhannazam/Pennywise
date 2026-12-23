@@ -1,81 +1,48 @@
-import dbConnect from "@/lib/dbConnect";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "../../auth/[...nextauth]/options";
-import mongoose from "mongoose";
-import UserModel from "@/model/User";
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
+import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
 import BudgetModel from "@/model/Budget";
 
-
+// PUT /api/budget/reset-budget  { category, limit }  — changes a category's limit.
+// (Spending is now calculated per month from expenses, so there is no counter to reset.)
 export async function PUT(req: Request) {
-  await dbConnect();
-
   try {
-    const session = await getServerSession(authOptions);
-    const _user: User = session?.user;
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
-    if (!session || !_user) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Not authenticated" }),
-        { status: 401 }
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { category, limit } = body as Record<string, any>;
+    const newLimit = Number(limit);
+    if (typeof category !== "string" || !Number.isFinite(newLimit) || newLimit <= 0) {
+      return json(
+        { success: false, message: "A category and a limit greater than 0 are required" },
+        400
       );
     }
 
-    const ownerId = new mongoose.Types.ObjectId(_user._id);
-
-    // Check if user exists and is verified
-    const user = await UserModel.findById(ownerId);
-    if (!user?.isVerified) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "User does not exist or is not verified",
-        }),
-        { status: 400 }
-      );
-    }
-
-    const { category, limit } = await req.json();
-
-    // Find the budget for the user
-    const budget = await BudgetModel.findOne({ user: ownerId });
-
+    const budget = await BudgetModel.findOne({ user: auth.userId });
     if (!budget) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Budget not found" }),
-        { status: 404 }
-      );
+      return json({ success: false, message: "Budget not found" }, 404);
     }
 
-    // Update only the specified category's limit and reset spent
-    budget.categories = budget.categories.map((cat) => {
-      if (cat.name === category) {
-        return {
-          ...cat,
-          limit: limit, // Update limit for the selected category
-          spent: 0, // Reset spent field only for the selected category
-        };
-      }
-      return cat; // Leave other categories unchanged
-    });
+    // Edit the existing sub-document in place. (The old code spread the Mongoose
+    // sub-document into a plain object, which loses fields such as `name`.)
+    const cat = budget.categories.find((c) => c.name === category);
+    if (!cat) {
+      return json({ success: false, message: "Category not found" }, 404);
+    }
+    cat.limit = newLimit;
 
-    // Save the updated budget
     await budget.save();
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Budget category reset successfully",
-      }),
-      { status: 200 }
-    );
+    return json({ success: true, message: "Budget limit updated" });
   } catch (error) {
-    console.error("Error resetting budget category:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Error resetting budget category",
-      }),
-      { status: 500 }
+    console.error("Error updating budget category:", error);
+    return json(
+      { success: false, message: "Error updating budget category" },
+      500
     );
   }
 }

@@ -27,9 +27,15 @@ export default async function RootLayout({
       <div className="flex flex-grow  lg:items-start">
         {/* Main content area */}
         <Sidebar />
-        <div className="w-full max-w-4xl">
-          {children}
-        </div>
+        {/* min-w-0 lets wide content (tables) scroll inside the page instead of
+            pushing the whole page wider than a phone screen. */}
+        <main className="w-full min-w-0">
+          {/* Every page gets the same outer spacing and maximum width here,
+              so pages don't set their own margins. */}
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

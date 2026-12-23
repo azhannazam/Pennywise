@@ -1,3 +1,6 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
@@ -6,9 +9,8 @@ import UserModel from "@/model/User";
 
 
 export async function GET(req: Request) {
-    await dbConnect();
-  
     try {
+      await dbConnect();
       const session = await getServerSession(authOptions);
       const _user: User = session?.user;
   
@@ -39,7 +41,17 @@ export async function GET(req: Request) {
         JSON.stringify({
           success: true,
           message: "User details fetched successfully",
-          data:user
+          // Only profile fields: never the password hash or verification code.
+          data: {
+            _id: user._id,
+            fullName: user.fullName,
+            username: user.username,
+            email: user.email,
+            avatar: user.avatar,
+            monthlySalary: user.monthlySalary,
+            currency: user.currency,
+            isVerified: user.isVerified,
+          },
         }),
         { status: 200 }
       );

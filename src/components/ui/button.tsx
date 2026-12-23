@@ -17,6 +17,8 @@ const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
+        // Icon buttons that delete something: red, with a faint red hover.
+        "destructive-ghost": "text-red-500 hover:bg-red-500/10 hover:text-red-500",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

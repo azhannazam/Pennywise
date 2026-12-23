@@ -1,12 +1,6 @@
 "use client";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { PageHeader, Pager, Panel, tableStyles } from "@/components/layout/Page";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -17,11 +11,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, money } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -61,21 +55,136 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+type ExpenseRow = {
+  _id: string;
+  category: string;
+  amount: number;
+  date: string;
+  description?: string;
+};
+
+// Edit an existing expense (amount, date, category, description).
+const EditExpenseDialog = ({
+  expense,
+  categories,
+  onSaved,
+}: {
+  expense: ExpenseRow;
+  categories: { _id: string; name: string }[];
+  onSaved: () => void;
+}) => {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");
+  const [category, setCategory] = useState("");
+  const [description, setDescription] = useState("");
+
+  const reset = () => {
+    setAmount(String(expense.amount));
+    setDate(new Date(expense.date).toISOString().slice(0, 10));
+    setCategory(expense.category);
+    setDescription(expense.description ?? "");
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const response = await axios.put<ApiResponse>(
+        `/api/expense/update-expense/${expense._id}`,
+        { amount: Number(amount), date, category, description }
+      );
+      toast({ title: "Expense updated", description: response.data.message });
+      setOpen(false);
+      onSaved();
+    } catch (error) {
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast({
+        title: "Update failed",
+        description: axiosError.response?.data.message ?? "Error updating expense",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) reset();
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm" className="text-primary hover:text-primary">Edit</Button>
+      </DialogTrigger>
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Expense</DialogTitle>
+          <DialogDescription>Change the details and save.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor={`amount-${expense._id}`}>Amount</Label>
+            <Input id={`amount-${expense._id}`} type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`date-${expense._id}`}>Date</Label>
+            <Input id={`date-${expense._id}`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a Category" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((c) => (
+                  <SelectItem key={c._id} value={c.name}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`desc-${expense._id}`}>Description</Label>
+            <Input id={`desc-${expense._id}`} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={save} disabled={saving} className="w-full">
+            {saving ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>) : "Save changes"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 const Expenses = () => {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [date, setDate] = useState<Date>();
+  const [date, setDate] = useState<Date>(() => new Date());
   const [budgetCategories, setBudgetCategories] = useState<any>({});
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
 
   const { data: session } = useSession();
-  const [expenses, setExpenses] = useState<any[]>([]); // State to store threads
+  const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [timeFilter, setTimeFilter] = useState<string | null>(null);
   const [searchCategory, setSearchCategory] = useState<string | null>(null);
   const user: User = session?.user;
@@ -86,7 +195,7 @@ const Expenses = () => {
     defaultValues: {
       description: "",
       amount: 0,
-      date: "",
+      date: todayISO(),
       category: "",
     },
   });
@@ -96,14 +205,10 @@ const Expenses = () => {
       const response = await axios.get<ApiResponse>("/api/budget/get-budget");
       if (response.data.success) {
         setBudgetCategories(response.data.data);
-      } else {
-        console.log(response.data.message);
       }
-    } catch (error) {
-      const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message ??
-        "Error while fetching user details";
+    } catch {
+      // 404 = no budget yet; the form shows a hint below the category field.
+      setBudgetCategories({});
     }
   }, []);
 
@@ -120,20 +225,26 @@ const Expenses = () => {
       });
 
       if (response.data.success) {
+        const pages = response.data.pagination.totalPages;
         setExpenses(response.data.data);
-        setTotalPages(response.data.pagination.totalPages);
+        setTotalPages(pages);
+        // e.g. after deleting the only item on the last page, step back a page.
+        if (currentPage > pages) setCurrentPage(pages);
       } else {
-        console.log(response.data.message);
+        setExpenses([]);
       }
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message ??
-        "Error while fetching expenses details";
+      setExpenses([]);
+      toast({
+        title: "Could not load expenses",
+        description: axiosError.response?.data.message ?? "Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
-  }, [timeFilter, searchCategory, currentPage]);
+  }, [timeFilter, searchCategory, currentPage, toast]);
 
   useEffect(() => {
     if (session) {
@@ -158,6 +269,8 @@ const Expenses = () => {
       setIsSubmitting(false);
 
       if (response.data.success) {
+        form.reset({ description: "", amount: 0, date: todayISO(), category: data.category });
+        setDate(new Date());
         fetchUserExpenses();
       }
     } catch (error) {
@@ -200,7 +313,12 @@ const Expenses = () => {
         });
       }
     } catch (error) {
-      console.error("Error deleting Expense", error);
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast({
+        title: "Error deleting expense",
+        description: axiosError.response?.data.message ?? "Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -217,18 +335,14 @@ const Expenses = () => {
   };
 
   return (
-    <div className="py-10">
-      <Card className="w-[350px] sm:w-[450px] md:w-[600px]  mx-auto lg:ml-20 border border-gray-200">
-        <CardHeader>
-          <CardTitle>Add New Expense</CardTitle>
-          <CardDescription>
-            Add your expenses here. When adding an expense please select a
-            category
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
+    <div>
+      <PageHeader
+        title="My Expenses"
+        description="Record what you spend and look back through your history."
+      />
+      <Panel title="Add new expense" description="Pick the budget category the expense belongs to.">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 md:grid-cols-2">
               <FormField
                 name="description"
                 control={form.control}
@@ -259,7 +373,8 @@ const Expenses = () => {
                 name="date"
                 control={form.control}
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Date</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
@@ -283,14 +398,9 @@ const Expenses = () => {
                           selected={date}
                           onSelect={(selectedDate) => {
                             if (selectedDate) {
-                              const localDate = new Date(
-                                selectedDate.getTime() -
-                                  selectedDate.getTimezoneOffset() * 60000
-                              );
-                              setDate(localDate);
-                              field.onChange(
-                                localDate.toISOString().split("T")[0]
-                              ); // Send only the date part (YYYY-MM-DD)
+                              // Show the picked day and send that same calendar day.
+                              setDate(selectedDate);
+                              field.onChange(format(selectedDate, "yyyy-MM-dd"));
                             }
                           }}
                           initialFocus
@@ -307,7 +417,7 @@ const Expenses = () => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Category</FormLabel>
-                    <Select onValueChange={(value) => field.onChange(value)}>
+                    <Select value={field.value} onValueChange={(value) => field.onChange(value)}>
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="Select a Category" />
                       </SelectTrigger>
@@ -327,12 +437,17 @@ const Expenses = () => {
                         </SelectGroup>
                       </SelectContent>
                     </Select>
+                    {!budgetCategories?.categories?.length && (
+                      <p className="text-sm text-amber-500">
+                        No budget categories yet. Create one on the My Budget page first.
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" disabled={isSubmitting} className="md:col-span-2 md:justify-self-start">
                 {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -344,22 +459,23 @@ const Expenses = () => {
               </Button>
             </form>
           </Form>
-        </CardContent>
-      </Card>
-      <div className="mx-auto lg:ml-20 ml-5 px-8 lg:pr-4">
-        <div className="relative overflow-x-auto shadow-md sm:rounded-lg mt-20 pb-10 px-5 border-y border-blue-500">
-          <div className="flex py-2 flex-col sm:flex-row flex-wrap space-y-4 sm:space-y-0 items-center justify-between pb-4">
-            <div className="mt-2">
+      </Panel>
+      <Panel className="mt-6" title="Expense history">
+          <div className="flex flex-col flex-wrap gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
               <Select
                 defaultValue=""
-                onValueChange={(value) => setTimeFilter(value)}
+                onValueChange={(value) => {
+                  setTimeFilter(value);
+                  setCurrentPage(1);
+                }}
               >
                 <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Select a Time" />
+                  <SelectValue placeholder="All time" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectLabel>Select Time</SelectLabel>
+                    <SelectLabel>Time range</SelectLabel>
                     <SelectItem value="last 7 days">Last 7 days</SelectItem>
                     <SelectItem value="last 30 days">Last 30 days</SelectItem>
                     <SelectItem value="last month">Last month</SelectItem>
@@ -373,10 +489,10 @@ const Expenses = () => {
             <label htmlFor="table-search" className="sr-only">
               Search
             </label>
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <div className="absolute inset-y-0 left-0 flex items-center ps-3 pointer-events-none">
                 <svg
-                  className="w-5 h-5 text-gray-500 dark:text-gray-400"
+                  className="w-4 h-4 text-muted-foreground"
                   aria-hidden="true"
                   fill="currentColor"
                   viewBox="0 0 20 20"
@@ -389,94 +505,85 @@ const Expenses = () => {
                   />
                 </svg>
               </div>
-              <input
+              <Input
                 type="text"
                 id="table-search"
-                className="block p-2 ps-10 text-sm text-gray-900 border border-gray-300 rounded-lg w-80 bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
-                placeholder="Search Category"
+                className="w-full ps-9 sm:w-72"
+                placeholder="Search category"
                 value={searchCategory || ""}
-                onChange={(e) => setSearchCategory(e.target.value)}
+                onChange={(e) => {
+                  setSearchCategory(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
           </div>
 
-          <table className="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-            <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+          {/* The table scrolls sideways on small screens instead of being cut off. */}
+          <p className="sm:hidden text-xs text-muted-foreground pb-2">
+            Swipe the table sideways to see Details, Edit and Delete.
+          </p>
+          <div className={tableStyles.wrapper}>
+          <table className={`${tableStyles.table} min-w-[560px]`}>
+            <thead className={tableStyles.head}>
               <tr>
-                <th scope="col" className="px-6 py-3">
-                  Date
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Category
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Amount
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Details
-                </th>
-                <th scope="col" className="px-6 py-3">
-                  Delete
-                </th>
+                <th scope="col" className={tableStyles.th}>Date</th>
+                <th scope="col" className={tableStyles.th}>Category</th>
+                <th scope="col" className={tableStyles.th}>Amount</th>
+                <th scope="col" className={`${tableStyles.th} text-right`}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <div className="flex justify-center items-center mt-5">
-                  <Loader className="ml-52 h-4 w-4 animate-spin mx-auto" />
-                </div>
+                <tr>
+                  <td colSpan={4} className={tableStyles.empty}>
+                    <Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" />
+                  </td>
+                </tr>
               ) : expenses.length > 0 ? (
                 expenses.map((expense, index) => (
-                  <tr
-                    key={index}
-                    className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600"
-                  >
-                    <td className="px-6 py-4">{formatDate(expense.date)}</td>
-                    <td className="px-6 py-4">{expense.category}</td>
-                    <td className="px-6 py-4">${expense.amount}</td>
-                    <td className="px-6 py-4 text-blue-400">
+                  <tr key={expense._id} className={tableStyles.row}>
+                    <td className={tableStyles.td}>{formatDate(expense.date)}</td>
+                    <td className={tableStyles.td}>{expense.category}</td>
+                    <td className={tableStyles.td}>{money(Number(expense.amount || 0))}</td>
+                    <td className={`${tableStyles.td} py-1.5`}>
+                      <div className="flex items-center justify-end gap-1">
                       <Dialog>
                         <DialogTrigger asChild>
-                          <button>See</button>
+                          <Button variant="ghost" size="sm" className="text-primary hover:text-primary">Details</Button>
                         </DialogTrigger>
-                        <DialogContent className="w-full">
+                        <DialogContent className="w-[calc(100%-2rem)] max-w-md">
                           <DialogHeader>
-                            <DialogTitle>See This Expense Details</DialogTitle>
-                            <DialogDescription>
-                              Description : {expense?.description}
+                            <DialogTitle>Expense details</DialogTitle>
+                            <DialogDescription className="break-words">
+                              {expense?.description}
                             </DialogDescription>
                           </DialogHeader>
-                          <div className="grid gap-4 py-2">
-                            <div>
-                              <p>
-                                <b>Expense Category : </b>
-                                {expense?.category}
-                              </p>
-                              <p>
-                                <b>Expense Category : </b>
-                                {expense?.amount}
-                              </p>
-                              <p>
-                                <b>Expense Category : </b>
-                                {formatDate(expense.date)}
-                              </p>
-                            </div>
-                          </div>
+                          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 py-2 text-sm">
+                            <dt className="text-muted-foreground">Category</dt>
+                            <dd>{expense?.category}</dd>
+                            <dt className="text-muted-foreground">Amount</dt>
+                            <dd>{money(Number(expense?.amount || 0))}</dd>
+                            <dt className="text-muted-foreground">Date</dt>
+                            <dd>{formatDate(expense.date)}</dd>
+                          </dl>
                         </DialogContent>
                       </Dialog>
-                    </td>
-                    <td className="px-6 py-4 text-red-600">
+                      <EditExpenseDialog
+                        expense={expense}
+                        categories={budgetCategories?.categories ?? []}
+                        onSaved={fetchUserExpenses}
+                      />
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <RiDeleteBin6Line
-                            className="text-red-500 cursor-pointer"
-                            size={20}
-                          />
+                          <Button variant="destructive-ghost" size="icon" aria-label="Delete expense">
+                            <RiDeleteBin6Line size={18} />
+                          </Button>
                         </AlertDialogTrigger>
-                        <AlertDialogContent>
+                        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md">
                           <AlertDialogHeader>
-                            <AlertDialogTitle>
-                              Are you absolutely sure?
+                            <AlertDialogTitle className="text-xl">
+                              Delete this expense?
                             </AlertDialogTitle>
                             <AlertDialogDescription>
                               This action cannot be undone. This will
@@ -484,90 +591,38 @@ const Expenses = () => {
                               data from our servers.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
-                          <AlertDialogFooter>
+                          <AlertDialogFooter className="gap-2">
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => handleDeleteExpense(expense?._id)}
+                              className={buttonVariants({ variant: "destructive" })}
                             >
                               Delete
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                      </div>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td
-                    colSpan={3}
-                    className="px-6 py-4 text-center dark:text-gray-50"
-                  >
-                    No expenses availble. Add new Expense Details
+                  <td colSpan={4} className={tableStyles.empty}>
+                    No expenses found. Add a new expense above.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-          <div className="flex justify-between items-center px-4 py-3 sm:px-6">
-            <div className="flex-1 flex justify-between sm:hidden">
-              <Button
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                className="bg-gray-500 text-white px-4 py-2 rounded-md"
-              >
-                Previous
-              </Button>
-              <Button
-                disabled={currentPage === totalPages}
-                onClick={() =>
-                  setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                }
-                className="ml-3 bg-gray-500 text-white px-4 py-2 rounded-md"
-              >
-                Next
-              </Button>
-            </div>
-            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm text-gray-700">
-                  Showing page{" "}
-                  <span className="font-medium">{currentPage}</span> of{" "}
-                  <span className="font-medium">{totalPages}</span>
-                </p>
-              </div>
-              <div>
-                <nav
-                  className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px"
-                  aria-label="Pagination"
-                >
-                  <Button
-                    disabled={currentPage === 1}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(prev - 1, 1))
-                    }
-                    className="bg-gray-500 text-white px-4 py-2 rounded-l-md hover:bg-gray-600"
-                  >
-                    Previous
-                  </Button>
-                  <span className="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">
-                    Page {currentPage}
-                  </span>
-                  <Button
-                    disabled={currentPage === totalPages}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                    }
-                    className="bg-gray-500 text-white px-4 py-2 rounded-r-md hover:bg-gray-600"
-                  >
-                    Next
-                  </Button>
-                </nav>
-              </div>
-            </div>
           </div>
-        </div>
-      </div>
+          <Pager
+            page={currentPage}
+            totalPages={totalPages}
+            onPrev={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+            onNext={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+          />
+      </Panel>
     </div>
   );
 };

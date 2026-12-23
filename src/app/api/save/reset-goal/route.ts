@@ -1,3 +1,7 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+import { badJson, readJson } from "@/lib/apiAuth";
+
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
@@ -7,9 +11,8 @@ import SaveGoalModel from "@/model/SaveGoal";
 import ExpenseModel from "@/model/Expense";
 
 export async function PUT(req: Request) {
-  await dbConnect();
-
   try {
+    await dbConnect();
     const session = await getServerSession(authOptions);
     const _user: User = session?.user;
 
@@ -35,9 +38,11 @@ export async function PUT(req: Request) {
     }
 
     // Extract budget details from req.body
-    const { goalAmount } = await req.json();
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { goalAmount } = body as Record<string, any>;
 
-    if (!goalAmount) {
+    if (!(Number(goalAmount) > 0)) {
       return new Response(
         JSON.stringify({
           success: false,

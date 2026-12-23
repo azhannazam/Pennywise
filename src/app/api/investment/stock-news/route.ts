@@ -1,114 +1,75 @@
-import { DefaultApi } from "finnhub-ts";
-import dbConnect from "@/lib/dbConnect";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/options";
-import mongoose from "mongoose";
-import UserModel from "@/model/User";
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
+import { json, requireUser } from "@/lib/apiAuth";
 import StockModel from "@/model/Stock";
 
-// Initialize the Finnhub client
-const finnhubClient = new DefaultApi({
-  apiKey: process.env.FINNHUB_API_KEY as string,
-  isJsonMime: (input: string) => {
-    try {
-      JSON.parse(input);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-});
-
-export async function GET(req: Request) {
-  await dbConnect(); // Ensure the database is connected
-
+// GET /api/investment/stock-news
+// Last month's news for each stock the user saved, from Finnhub's free API.
+export async function GET() {
   try {
-    const session = await getServerSession(authOptions);
-    const _user: User = session?.user;
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
-    if (!session || !_user) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Not authenticated" }),
-        { status: 401 }
-      );
-    }
-
-    const ownerId = new mongoose.Types.ObjectId(_user._id);
-
-    // Check if user exists and is verified
-    const user = await UserModel.findById({ _id: ownerId });
-    if (!user?.isVerified) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "User does not exist or is not verified",
-        }),
-        { status: 400 }
-      );
-    }
-
-    const userStocks = await StockModel.findOne({ user: ownerId });
-
+    const userStocks = await StockModel.findOne({ user: auth.userId });
     if (!userStocks || userStocks.stocks.length === 0) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "No stocks found for the user",
-        }),
-        { status: 404 }
+      return json({ success: false, message: "No stocks found for the user" }, 404);
+    }
+
+    if (!process.env.FINNHUB_API_KEY) {
+      return json(
+        { success: false, message: "FINNHUB_API_KEY is not set in the .env file." },
+        503
       );
     }
 
-    // Get the current date
+    // From one month ago to today, as 'YYYY-MM-DD'.
     const toDate = new Date();
-    // Calculate the date three months ago
     const fromDate = new Date();
     fromDate.setMonth(toDate.getMonth() - 1);
-
-    // Format the dates to 'YYYY-MM-DD'
     const from = fromDate.toISOString().split("T")[0];
     const to = toDate.toISOString().split("T")[0];
 
-    // Extract symbols from the user's stocks
-    const symbols = userStocks.stocks.map((stock) => stock.symbol);
-
-    // Fetch news for each symbol
-    const newsPromises = symbols.map((symbol) =>
-      fetchCompanyNews(symbol, from, to)
+    // Unique symbols only, so a stock saved twice isn't fetched twice.
+    const symbols = Array.from(
+      new Set(userStocks.stocks.map((stock) => stock.symbol.toUpperCase()))
     );
-    const newsResults = await Promise.all(newsPromises);
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Company news fetched successfully",
-        data: newsResults,
-      }),
-      { status: 200 }
+    // allSettled: one bad symbol must not wipe out the news for all the others.
+    const results = await Promise.allSettled(
+      symbols.map((symbol) => fetchCompanyNews(symbol, from, to))
     );
+    const newsResults = results.map((r) =>
+      r.status === "fulfilled" && Array.isArray(r.value) ? r.value.slice(0, 20) : []
+    );
+
+    return json({
+      success: true,
+      message: "Company news fetched successfully",
+      data: newsResults,
+    });
   } catch (error) {
     console.error("Error fetching company news:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Failed to fetch company news",
-      }),
-      { status: 500 }
-    );
+    return json({ success: false, message: "Failed to fetch company news" }, 500);
   }
 }
 
-// Function to fetch company news with `any` type to bypass strict type checking
-async function fetchCompanyNews(
-  symbol: string,
-  from: string,
-  to: string
-): Promise<any> {
-  try {
-    const response = await finnhubClient.companyNews(symbol, from, to);
-    return response.data;
-  } catch (error) {
-    console.error("Error fetching company news:", error);
-    throw error;
+// Finnhub "company news" endpoint: https://finnhub.io/docs/api/company-news
+// Called directly with fetch (the old finnhub-ts package bundled a vulnerable axios).
+async function fetchCompanyNews(symbol: string, from: string, to: string): Promise<unknown> {
+  const url = new URL("https://finnhub.io/api/v1/company-news");
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("from", from);
+  url.searchParams.set("to", to);
+
+  const res = await fetch(url, {
+    // Key in a header rather than the URL, so it doesn't end up in logs.
+    headers: { "X-Finnhub-Token": process.env.FINNHUB_API_KEY as string },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    throw new Error(`Finnhub news for ${symbol} failed: HTTP ${res.status}`);
   }
+  return res.json();
 }

@@ -62,7 +62,3 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Optional lockfiles (if you switch package managers often)
-package-lock.json
-yarn.lock
-pnpm-lock.yaml

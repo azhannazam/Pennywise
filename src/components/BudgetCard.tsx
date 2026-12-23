@@ -2,6 +2,7 @@
 // This component displays an individual budget category with a progress bar and status.
 
 import React from 'react';
+import { money } from "@/lib/utils";
 import { Card, CardContent } from './ui/card'; // Ensure CardContent is imported
 
 // Define the interface for a single budget item for better type safety
@@ -32,21 +33,21 @@ const BudgetCard: React.FC<BudgetCardProps> = ({ budget }) => {
   }
 
   return (
-    <Card className="w-[250px] h-[180px] m-5 flex flex-col justify-between p-4 shadow-lg hover:shadow-xl transition-shadow duration-300 rounded-lg overflow-hidden relative">
-      <CardContent className="flex-grow flex flex-col justify-center items-center p-0 text-center">
+    <Card className="flex h-full min-h-[160px] w-full flex-col justify-between p-4 sm:p-5">
+      <CardContent className="flex flex-col p-0">
         {/* Budget Name */}
-        <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-2 truncate max-w-full">
+        <h3 className="mb-1 max-w-full truncate text-lg font-semibold text-foreground">
           {budget.name}
         </h3>
         {/* Spent vs. Limit */}
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Spent: <span className="font-medium">${budget.spent.toFixed(2)}</span> / Limit: <span className="font-medium">${budget.limit.toFixed(2)}</span>
+        <p className="text-sm text-muted-foreground">
+          Spent: <span className="font-medium">{money(budget.spent)}</span> / Limit: <span className="font-medium">{money(budget.limit)}</span>
         </p>
       </CardContent>
 
       {/* Progress Bar */}
       <div className="w-full mt-4">
-        <div className="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
+        <div className="h-2.5 w-full rounded-full bg-muted">
           {/* The width of the inner div is dynamically set based on percentageSpent */}
           {/* Math.min(percentageSpent, 100) caps the visual bar at 100% even if over budget */}
           <div
@@ -55,7 +56,7 @@ const BudgetCard: React.FC<BudgetCardProps> = ({ budget }) => {
           ></div>
         </div>
         {/* Display percentage and status */}
-        <p className={`text-xs mt-1 text-right font-medium ${percentageSpent > 100 ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+        <p className={`text-xs mt-1 text-right font-medium ${percentageSpent > 100 ? 'text-red-500' : 'text-muted-foreground'}`}>
           {percentageSpent.toFixed(0)}% used
           {percentageSpent > 100 && <span className="ml-1 font-bold"> (Over Budget!)</span>}
         </p>

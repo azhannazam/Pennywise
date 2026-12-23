@@ -1,3 +1,6 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
@@ -6,9 +9,8 @@ import UserModel from "@/model/User";
 import StockModel from "@/model/Stock";
 
 export async function GET(req: Request) {
-  await dbConnect();
-
   try {
+    await dbConnect();
     const session = await getServerSession(authOptions);
     const _user: User = session?.user;
 
@@ -39,10 +41,10 @@ export async function GET(req: Request) {
     return new Response(
       JSON.stringify({
         success: true,
-        message: "Stock added successfully",
+        message: "Stocks fetched successfully",
         data: stockDocument,
       }),
-      { status: 201 }
+      { status: 200 }
     );
   } catch (error) {
     console.error("Error creating or updating stock:", error);

@@ -1,112 +1,73 @@
-import dbConnect from "@/lib/dbConnect";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/options";
-import mongoose from "mongoose";
-import UserModel from "@/model/User";
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
+import { escapeRegex, json, requireUser } from "@/lib/apiAuth";
 import ExpenseModel from "@/model/Expense";
 
+// GET /api/expense/get-expenses?time=...&search=...&page=1&limit=5
 export async function GET(req: Request) {
-  await dbConnect();
-
   try {
-    const session = await getServerSession(authOptions);
-    const _user: User = session?.user;
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
-    if (!session || !_user) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Not authenticated" }),
-        { status: 401 }
-      );
-    }
-
-    const ownerId = new mongoose.Types.ObjectId(_user._id);
-
-    // Check if user exists and is verified
-    const user = await UserModel.findById(ownerId);
-    if (!user?.isVerified) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "User does not exist or is not verified",
-        }),
-        { status: 400 }
-      );
-    }
-
-    const url = new URL(req.url);
-    const searchParams = new URLSearchParams(url.search);
-    
-    // Get query parameters
+    const searchParams = new URL(req.url).searchParams;
     const timeFilter = searchParams.get("time");
-    const searchCategory = searchParams.get("search");
-
-    const page = parseInt(searchParams.get("page") || "1");
-    const limit = parseInt(searchParams.get("limit") || "5");
-
-    // Set date range based on time filter
-    let dateFilter: { [key: string]: any } = {};
-    const now = new Date();
-    
-    if (timeFilter === "last 7 days") {
-      dateFilter = { date: { $gte: new Date(now.setDate(now.getDate() - 7)) } };
-    } else if (timeFilter === "last 30 days") {
-      dateFilter = { date: { $gte: new Date(now.setDate(now.getDate() - 30)) } };
-    } else if (timeFilter === "last month") {
-      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-      dateFilter = { date: { $gte: lastMonthStart, $lte: lastMonthEnd } };
-    } else if (timeFilter === "last 6 months") {
-      dateFilter = { date: { $gte: new Date(now.setMonth(now.getMonth() - 6)) } };
-    } else if (timeFilter === "last year") {
-      dateFilter = { date: { $gte: new Date(now.setFullYear(now.getFullYear() - 1)) } };
-    }
-
-    // Build the query with date filter and optional category search
-    const query: { [key: string]: any } = { user: ownerId, ...dateFilter };
-    if (searchCategory) {
-      query.category = { $regex: new RegExp(searchCategory, "i") }; // Case-insensitive search
-    }
-
-    // Query for the expenses of the current user, sorted by creation date (newest first)
-    const expenses = await ExpenseModel.find(query)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit);
-
-    const totalExpenses = await ExpenseModel.countDocuments(query);
-    const totalPages = Math.ceil(totalExpenses / limit);
-
-    if (!expenses || expenses.length === 0) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "No expenses found for this user",
-        }),
-        { status: 404 }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Expenses fetched successfully",
-        data: expenses,
-        pagination: {
-          currentPage: page,
-          totalPages: totalPages,
-          totalExpenses: totalExpenses,
-        },
-      }),
-      { status: 200 }
+    const search = searchParams.get("search")?.trim();
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1") || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, parseInt(searchParams.get("limit") || "5") || 5)
     );
+
+    const now = new Date();
+    let dateFilter: Record<string, unknown> = {};
+    if (timeFilter === "last 7 days") {
+      dateFilter = { date: { $gte: new Date(now.getTime() - 7 * 86400000) } };
+    } else if (timeFilter === "last 30 days") {
+      dateFilter = { date: { $gte: new Date(now.getTime() - 30 * 86400000) } };
+    } else if (timeFilter === "last month") {
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+      const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      dateFilter = { date: { $gte: start, $lt: end } };
+    } else if (timeFilter === "last 6 months") {
+      const start = new Date(now);
+      start.setMonth(start.getMonth() - 6);
+      dateFilter = { date: { $gte: start } };
+    } else if (timeFilter === "last year") {
+      const start = new Date(now);
+      start.setFullYear(start.getFullYear() - 1);
+      dateFilter = { date: { $gte: start } };
+    }
+
+    const query: Record<string, unknown> = { user: auth.userId, ...dateFilter };
+    if (search) {
+      // Escape the text so characters like "(" or "+" don't break the search.
+      query.category = { $regex: escapeRegex(search), $options: "i" };
+    }
+
+    const [expenses, totalExpenses] = await Promise.all([
+      ExpenseModel.find(query)
+        .sort({ date: -1, createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      ExpenseModel.countDocuments(query),
+    ]);
+
+    // An empty list is a normal result (not an error), so the page can clear its table.
+    return json({
+      success: true,
+      message: expenses.length
+        ? "Expenses fetched successfully"
+        : "No expenses found",
+      data: expenses,
+      pagination: {
+        currentPage: page,
+        totalPages: Math.max(1, Math.ceil(totalExpenses / limit)),
+        totalExpenses,
+      },
+    });
   } catch (error) {
     console.error("Error fetching expenses:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Error fetching expenses",
-      }),
-      { status: 500 }
-    );
+    return json({ success: false, message: "Error fetching expenses" }, 500);
   }
 }

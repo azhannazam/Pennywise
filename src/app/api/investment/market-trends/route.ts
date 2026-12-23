@@ -1,151 +1,86 @@
-import dbConnect from "@/lib/dbConnect";
-import axios from "axios";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/options";
-import mongoose from "mongoose";
-import UserModel from "@/model/User";
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
 
-const ALPHA_VANTAGE_API_KEY = process.env.YOUR_API_KEY;
-const BASE_URL = "https://www.alphavantage.co/query";
+import { json, requireUser } from "@/lib/apiAuth";
+import { unstable_cache } from "next/cache";
 
-type TickerData = {
+// YOUR_API_KEY is the old name, kept so existing .env files keep working.
+const ALPHA_VANTAGE_API_KEY =
+  process.env.ALPHAVANTAGE_API_KEY || process.env.YOUR_API_KEY;
+
+type Ticker = {
   ticker: string;
-  name: string;
   price: string;
-  change: string;
-  change_percent: string;
+  change_amount: string;
+  change_percentage: string;
   volume: string;
-  details: {
-    Symbol: string;
-    AssetType: string;
-    Name: string;
-    Currency: string;
-    Country: string;
-    Sector: string;
-    Industry: string;
-    Address: string;
-    OfficialSite: string;
-  } | null;
 };
 
-type MarketTrendData = {
-  topGainers: TickerData[];
-  topLosers: TickerData[];
-  mostActive: TickerData[];
+type MarketTrends = {
+  topGainers: Ticker[];
+  topLosers: Ticker[];
+  mostActive: Ticker[];
+  updatedAt: string;
 };
 
-// Function to fetch stock details from Alpha Vantage
-async function fetchStockDetails(ticker: string) {
-  try {
-    const response = await axios.get(`${BASE_URL}`, {
-      params: {
-        function: "OVERVIEW",
-        symbol: ticker,
-        apikey: ALPHA_VANTAGE_API_KEY,
-      },
-    });
+// The Alpha Vantage free plan allows 25 requests per day. The old code made one
+// request for the list plus one per ticker (about 60 per page view), so the limit
+// was hit immediately. Now it is ONE request, cached on the server for 6 hours.
+// A failed or rate-limited answer throws, and thrown results are not cached.
+const getMarketTrends = unstable_cache(
+  async (): Promise<MarketTrends> => {
+    if (!ALPHA_VANTAGE_API_KEY) throw new Error("ALPHAVANTAGE_API_KEY is not set");
 
-    const data = response.data || {};
-    return {
-      Symbol: data["Symbol"],
-      AssetType: data["AssetType"],
-      Name: data["Name"],
-      Currency: data["Currency"],
-      Country: data["Country"],
-      Sector: data["Sector"],
-      Industry: data["Industry"],
-      Address: data["Address"],
-      OfficialSite: data["OfficialSite"], // Assuming "OfficialSite" is the correct field name; adjust if needed
-    };
-  } catch (error) {
-    console.error(`Error fetching details for ticker ${ticker}:`, error);
-    return null;
-  }
-}
+    const url = `https://www.alphavantage.co/query?function=TOP_GAINERS_LOSERS&apikey=${ALPHA_VANTAGE_API_KEY}`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Alpha Vantage HTTP ${res.status}`);
+    const data = await res.json();
 
-export async function GET(req: Request) {
-  await dbConnect();
-
-  try {
-   /* const session = await getServerSession(authOptions);
-    const _user: User = session?.user;
-
-    if (!session || !_user) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Not authenticated" }),
-        { status: 401 }
+    if (!Array.isArray(data?.top_gainers) || data.top_gainers.length === 0) {
+      // Rate-limit and error answers come back as { Information | Note | Error Message }.
+      throw new Error(
+        data?.Information || data?.Note || data?.["Error Message"] || "No market data"
       );
     }
 
-    const ownerId = new mongoose.Types.ObjectId(_user._id);
+    const pick = (items: Ticker[] = []) =>
+      items.slice(0, 20).map((i) => ({
+        ticker: i.ticker,
+        price: i.price,
+        change_amount: i.change_amount,
+        change_percentage: i.change_percentage,
+        volume: i.volume,
+      }));
 
-    // Check if user exists and is verified
-    const user = await UserModel.findById({ _id: ownerId });
-    if (!user?.isVerified) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "User does not exist or is not verified",
-        }),
-        { status: 400 }
-      );
-    } */
-
-    // Fetch top gainers, losers, and most active tickers
-    const response = await axios.get(`${BASE_URL}`, {
-      params: {
-        function: "TOP_GAINERS_LOSERS",
-        apikey: ALPHA_VANTAGE_API_KEY,
-      },
-    });
-
-    const data = response.data || {};
-
-    const topGainers = data["top_gainers"] || [];
-    const topLosers = data["top_losers"] || [];
-    const mostActive = data["most_active"] || [];
-
-    // Helper function to map data and fetch details
-    const mapAndFetchDetails = async (items: any[]) => {
-      return Promise.all(
-        items.map(async (item: any) => {
-          const details = await fetchStockDetails(item["ticker"]);
-          return {
-            ticker: item["ticker"],
-            name: item["name"],
-            price: item["price"],
-            change: item["change"],
-            change_percent: item["change_percent"],
-            volume: item["volume"],
-            details, // Append the filtered details
-          };
-        })
-      );
+    return {
+      topGainers: pick(data.top_gainers),
+      topLosers: pick(data.top_losers),
+      mostActive: pick(data.most_actively_traded),
+      updatedAt: data.last_updated || new Date().toISOString(),
     };
+  },
+  ["alpha-vantage-market-trends"],
+  { revalidate: 6 * 60 * 60 }
+);
 
-    // Prepare the market trend data with stock details
-    const marketTrendData: MarketTrendData = {
-      topGainers: await mapAndFetchDetails(topGainers),
-      topLosers: await mapAndFetchDetails(topLosers),
-      mostActive: await mapAndFetchDetails(mostActive),
-    };
+// GET /api/investment/market-trends
+// On failure it returns success:false; the page then shows labelled sample data.
+export async function GET() {
+  try {
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Market trends fetched successfully",
-        data: marketTrendData,
-      }),
-      { status: 200 }
-    );
+    const data = await getMarketTrends();
+    return json({ success: true, message: "Market trends fetched successfully", data });
   } catch (error) {
     console.error("Error fetching market trends:", error);
-    return new Response(
-      JSON.stringify({
+    return json(
+      {
         success: false,
-        message: "Error fetching market trends",
-      }),
-      { status: 500 }
+        message:
+          "Live market data is unavailable right now (the free API limit may be reached). Showing sample data.",
+      },
+      503
     );
   }
 }

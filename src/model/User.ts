@@ -11,6 +11,9 @@ interface User extends Document {
   isVerified: boolean;
   currency: string;
   monthlySalary: number;
+  failedLogins: number;
+  lockUntil?: Date;
+  verifyAttempts: number;
 }
 
 const UserSchema: Schema<User> = new mongoose.Schema({
@@ -58,6 +61,18 @@ const UserSchema: Schema<User> = new mongoose.Schema({
       type: String,
       enum: ["USD", "EUR", "GBP", "JPY", "BDT"],
       default: "USD", // Default currency
+    },
+    // Brute-force protection (see the sign-in and verify-code checks).
+    failedLogins: {
+      type: Number,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+    },
+    verifyAttempts: {
+      type: Number,
+      default: 0,
     },
 
   },

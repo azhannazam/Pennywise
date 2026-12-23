@@ -1,125 +1,66 @@
-import dbConnect from "@/lib/dbConnect";
-import { getServerSession, User } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/options";
-import mongoose from "mongoose";
-import UserModel from "@/model/User";
-import ExpenseModel from "@/model/Expense";
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
+import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
+import { notifyIfOverLimit, parseExpenseDate } from "@/lib/budget";
 import BudgetModel from "@/model/Budget";
-import NotificationModel from "@/model/Notifications";
+import ExpenseModel from "@/model/Expense";
 
-
+// POST /api/expense/create-expense  { description, amount, date, category }
 export async function POST(req: Request) {
-  await dbConnect();
-
   try {
-    const session = await getServerSession(authOptions);
-    const _user: User = session?.user;
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
-    if (!session || !_user) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Not authenticated" }),
-        { status: 401 }
-      );
+    const body = await readJson(req);
+    if (!body) return badJson();
+    const { description, amount, date, category } = body as Record<string, any>;
+
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      return json({ success: false, message: "Amount must be greater than 0" }, 400);
+    }
+    if (typeof category !== "string" || !category.trim()) {
+      return json({ success: false, message: "Please select a category" }, 400);
+    }
+    const expenseDate = parseExpenseDate(date);
+    if (!expenseDate) {
+      return json({ success: false, message: "Invalid date" }, 400);
     }
 
-    const ownerId = new mongoose.Types.ObjectId(_user._id);
-
-    // Check if user exists and is verified
-    const user = await UserModel.findById({ _id: ownerId });
-    if (!user?.isVerified) {
-      return new Response(
-        JSON.stringify({
+    // Check the budget BEFORE saving, so we never save an expense and then report failure.
+    const budget = await BudgetModel.findOne({ user: auth.userId });
+    const budgetCategory = budget?.categories.find((c) => c.name === category);
+    if (!budgetCategory) {
+      return json(
+        {
           success: false,
-          message: "User does not exist or is not verified",
-        }),
-        { status: 400 }
+          message: "Create a budget category first, then add expenses to it.",
+        },
+        400
       );
     }
 
-    // Extract budget details from req.body
-    const { description, amount, date, category } = await req.json();
-
-
-    // Validate the input (this can be expanded based on your requirements)
-    if (!amount || !category) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "Amount and category are required fields",
-        }),
-        { status: 400 }
-      );
-    }
-
-    // Create the new expense
-    const newExpense = new ExpenseModel({
-      user: ownerId,
-      description,
-      amount,
-      date,
+    const newExpense = await ExpenseModel.create({
+      user: auth.userId,
+      description: typeof description === "string" ? description.trim() : "",
+      amount: value,
+      date: expenseDate,
       category,
     });
 
-    await newExpense.save();
+    // One notification per month when the category reaches its limit.
+    // The expense is already saved; a failed notification must not report an error.
+    await notifyIfOverLimit(auth.userId, category, expenseDate).catch((err) =>
+      console.error("Could not create limit notification:", err)
+    );
 
-    const budget = await BudgetModel.findOne({ user: ownerId });
-
-    if (budget) {
-      const categoryIndex = budget.categories.findIndex(
-        (cat) => cat.name === category
-      );
-
-      if (categoryIndex !== -1) {
-        budget.categories[categoryIndex].spent += amount;
-
-        if (budget.categories[categoryIndex].spent >= budget.categories[categoryIndex].limit) {
-          // Create a notification if the limit is reached or exceeded
-          await NotificationModel.create({
-            user: ownerId,
-            categories: [
-              {
-                name: category,
-                limit: budget.categories[categoryIndex].limit,
-                spent: budget.categories[categoryIndex].spent,
-                date: new Date(),
-              },
-            ],
-          });
-        }
-
-      } else {
-        // If the category doesn't exist in the budget, you can either throw an error
-        // or add a new category to the budget with the spent amount. Here's an example of adding:
-        budget.categories.push({ name: category, limit: 0, spent: amount });
-      }
-
-      await budget.save();
-    } else {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: "No budget found for the user",
-        }),
-        { status: 404 }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Expense created successfully",
-        data: newExpense,
-      }),
-      { status: 201 }
+    return json(
+      { success: true, message: "Expense created successfully", data: newExpense },
+      201
     );
   } catch (error) {
     console.error("Error creating expense:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Error creating expense",
-      }),
-      { status: 500 }
-    );
+    return json({ success: false, message: "Error creating expense" }, 500);
   }
 }

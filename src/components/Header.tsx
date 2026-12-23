@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { MdOutlineFeaturedPlayList, MdOutlineNotificationsActive } from "react-icons/md";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -12,7 +13,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { cn } from "@/lib/utils";
+import { cn, money } from "@/lib/utils";
 import { sidebarLinks } from "@/constants";
 import {
   DropdownMenu,
@@ -23,11 +24,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { User2, CreditCard, Settings, Keyboard, LogOut } from "lucide-react";
+import { User2, CreditCard, Settings, Keyboard, LogOut, Menu } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { User } from "next-auth";
-import { getCurrentUser } from "@/lib/getCurrentUser";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 import { useToast } from "./ui/use-toast";
@@ -114,30 +113,33 @@ const Header = () => {
   return (
     <div>
       {/* Header */}
-      <header className="flex items-center justify-between bg-slate-50 dark:bg-gray-900 p-4 border-b border-gray-300">
+      <header className="flex items-center justify-between gap-2 bg-background px-3 py-3 sm:p-4 border-b">
         {/* Left side: Logo and name */}
-        <Link href="/" className="flex items-center space-x-3">
+        <Link href="/" className="flex items-center space-x-3 min-w-0">
           <Image
             src="/pennywise-logo.png" // Make sure this file is in the /public folder
             width={48}
             height={48}
             alt="Pennywise logo"
-            className="h-12 w-12"
+            className="h-10 w-10 sm:h-12 sm:w-12"
           />
-          <h1 className="text-gray-600 dark:text-gray-200 text-xl font-bold">
+          <h1 className="text-foreground text-xl font-bold">
            Pennywise
           </h1>
         </Link>
 
-        {/* Hamburger menu for small screens */}
-        <div className="flex">
+        {/* Notifications, account menu, and the page menu on small screens */}
+        <div className="flex items-center shrink-0">
           <Popover>
             <PopoverTrigger asChild>
-              <button className="mr-3">
-                <MdOutlineNotificationsActive size={30} />
+              <button
+                className="mr-2 rounded-lg p-1.5 text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Notifications"
+              >
+                <MdOutlineNotificationsActive size={28} />
               </button>
             </PopoverTrigger>
-            <PopoverContent className="w-80">
+            <PopoverContent align="end" collisionPadding={12} className="w-80 max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto">
               <div className="grid gap-4">
                 <div className="space-y-2">
                   <h4 className="font-medium leading-none">Notifications</h4>
@@ -150,19 +152,19 @@ const Header = () => {
                     userNotifications.categories.map((notifciation: any) => (
                       <div
                         key={notifciation?._id}
-                        className="pt-1 pb-4 border-b border-slate-400"
+                        className="pt-1 pb-4 border-b"
                       >
-                        <p>Budget limit of {notifciation?.name} been reached</p>
+                        <p>Budget limit of {notifciation?.name} has been reached</p>
                         <div className="flex justify-between">
-                          <span>${notifciation?.spent} spent</span>
+                          <span>{money(notifciation?.spent)} spent</span>
                           <span className="pr-8">
-                            ${notifciation?.limit} budget
+                            {money(notifciation?.limit)} budget
                           </span>
                         </div>
                       </div>
                     ))
                   ) : (
-                    <div className="pt-1 pb-4 border-b border-slate-400">
+                    <div className="pt-1 pb-4 border-b">
                       No notifications Available on budget
                     </div>
                   )}
@@ -172,7 +174,7 @@ const Header = () => {
                         <Link
                           href={data?.route}
                           key={index}
-                          className="pt-1 pb-4 border-b border-slate-400"
+                          className="pt-1 pb-4 border-b"
                         >
                           Add new {data.name} details
                         </Link>
@@ -186,68 +188,70 @@ const Header = () => {
           </Popover>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-blue-500 shadow-lg">
+              <button aria-label="Account menu" className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-primary shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                 <Image
-                  src={userDetails?.avatar || "/ava1.webp"} // replace with your image path
-                  alt="User Avatar"
+                  src={userDetails?.avatar || "/avatar-default.svg"}
+                  alt=""
                   width={64}
                   height={64}
-                  className="w-12 h-12 object-cover"
+                  className="w-10 h-10 sm:w-12 sm:h-12 object-cover"
                 />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56">
+            <DropdownMenuContent align="end" collisionPadding={12} className="w-56">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem>
-                  <User2 className="mr-2 h-4 w-4" />
-                  <Link className="cursor-pointer" href="/my-profile">Profile</Link>
+                {/* asChild: the whole row is the link, and Enter opens it. */}
+                <DropdownMenuItem asChild className="cursor-pointer">
+                  <Link href="/my-profile">
+                    <User2 className="mr-2 h-4 w-4" />
+                    Profile
+                  </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <MdOutlineFeaturedPlayList className="mr-2 h-4 w-4" />
-                  <Link className="cursor-pointer" href="/my-feedback">AI Feedback</Link>
+                <DropdownMenuItem asChild className="cursor-pointer">
+                  <Link href="/my-feedback">
+                    <MdOutlineFeaturedPlayList className="mr-2 h-4 w-4" />
+                    AI Feedback
+                  </Link>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleSignOut}>
-                <LogOut className="mr-2 h-4 w-4 cursor-pointer" />
-                <span className="cursor-pointer">Log out</span>
+              <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer">
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Sheet>
             <SheetTrigger asChild>
-              <button className="lg:hidden p-3 rounded-lg">
-                <Image
-                  src="/icons/hamburger.svg"
-                  alt="Menu"
-                  width={20}
-                  height={20}
-                />
+              <button
+                className="lg:hidden ml-2 p-2 rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Open menu"
+              >
+                <Menu className="h-7 w-7" />
               </button>
             </SheetTrigger>
-            <SheetContent className="p-4 dark:text-gray-100 bg-slate-100 dark:bg-gray-900 text-gray-800">
+            <SheetContent className="w-72 max-w-[85vw] p-4 bg-background text-foreground">
               <SheetHeader>
                 <SheetTitle>Menu</SheetTitle>
               </SheetHeader>
-              <nav className="space-y-4 mt-4">
+              <nav className="space-y-1.5 mt-4">
                 {sidebarLinks.map((item) => {
                   const isActive =
                     pathname === item.route ||
                     pathname.startsWith(`${item.route}/`);
 
                   return (
+                    // SheetClose: tapping a link also closes the menu.
+                    <SheetClose asChild key={item.label}>
                     <Link
                       href={item.route}
-                      key={item.label}
                       className={cn(
-                        "flex items-center p-3 rounded-lg space-x-4 transition-all duration-200",
+                        "flex items-center p-3 rounded-lg space-x-4 transition-colors duration-200",
                         {
-                          "bg-gradient-to-r from-slate-100 to-slate-300 dark:from-slate-600 dark:to-slate-800":
-                            isActive,
-                          "hover:bg-slate-300 dark:hover:bg-slate-700":
-                            !isActive,
+                          "bg-primary/15 text-primary ring-1 ring-inset ring-primary/30": isActive,
+                  "text-muted-foreground hover:bg-muted hover:text-foreground": !isActive,
                         }
                       )}
                     >
@@ -255,21 +259,18 @@ const Header = () => {
                         <Image
                           src={item.imgURL}
                           alt={item.label}
-                          layout="fill"
-                          className={cn("transition-all duration-200", {
-                            "brightness-200 invert": isActive,
-                          })}
+                          fill
+                          sizes="24px"
+                          className="transition-all duration-200"
                         />
                       </div>
                       <p
-                        className={cn("text-sm font-medium", {
-                          "text-gray-700 dark:text-gray-100": isActive,
-                          "text-gray-800 dark:text-gray-300": !isActive,
-                        })}
+                        className="text-sm font-medium"
                       >
                         {item.label}
                       </p>
                     </Link>
+                    </SheetClose>
                   );
                 })}
               </nav>

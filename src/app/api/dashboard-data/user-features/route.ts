@@ -1,3 +1,6 @@
+// Always run per request: these routes read the user session or live data.
+export const dynamic = "force-dynamic";
+
 import dbConnect from "@/lib/dbConnect";
 import { getServerSession, User } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
@@ -9,9 +12,8 @@ import StockModel from "@/model/Stock";
 import SaveGoalModel from "@/model/SaveGoal";
 
 export async function GET(req: Request) {
-    await dbConnect();
-  
     try {
+      await dbConnect();
       const session = await getServerSession(authOptions);
       const _user: User = session?.user;
   

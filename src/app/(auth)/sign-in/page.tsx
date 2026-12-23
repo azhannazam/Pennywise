@@ -8,14 +8,32 @@ import { Loader2 } from "lucide-react";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { MdInvertColors, MdMoney } from "react-icons/md";
 import { z } from "zod";
 
+// Where to go after signing in. Only same-site paths are allowed. The value is parsed
+// the same way the browser will resolve it, and anything that ends up on another
+// origin (e.g. "//evil.com", "/\\evil.com", "https://evil.com") falls back to "/".
+const safeCallback = (value: string | null): string => {
+  if (!value || typeof window === "undefined") return "/";
+  // Control characters (tabs, newlines) are stripped by URL parsers: reject them outright.
+  if (/[\u0000-\u001F\u007F\\]/.test(value) || !value.startsWith("/")) return "/";
+  try {
+    const url = new URL(value, window.location.origin);
+    // Also reject paths that normalise to "//host" (e.g. "/..//evil.com").
+    if (url.origin !== window.location.origin || url.pathname.startsWith("//")) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
+};
+
 function SignInForm() {
   const router = useRouter();
+  const rawCallback = useSearchParams().get("callbackUrl");
   const [loading, setLoading] = useState<boolean>(false);
   const { toast } = useToast();
   const form = useForm<z.infer<typeof signInSchema>>({
@@ -51,14 +69,15 @@ function SignInForm() {
     }
 
     setLoading(false);
-    if (result?.url) {
-      router.replace("/");
+    if (result?.ok && !result.error) {
+      router.replace(safeCallback(rawCallback));
+      router.refresh();
     }
   };
 
   const handleGoogleSignIn = async () => {
     await signIn("google", {
-      callbackUrl: "/",
+      callbackUrl: safeCallback(rawCallback),
       redirect: true,
     });
   };
@@ -237,4 +256,11 @@ function SignInForm() {
   );
 }
 
-export default SignInForm;
+// useSearchParams needs a Suspense boundary so the page can still be prerendered.
+export default function SignInPage() {
+  return (
+    <Suspense>
+      <SignInForm />
+    </Suspense>
+  );
+}

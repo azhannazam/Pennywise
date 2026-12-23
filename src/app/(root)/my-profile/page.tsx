@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/layout/Page";
 import { useToast } from "@/components/ui/use-toast";
 import { accountSchema } from "@/schemas/accountSchema";
 import { ApiResponse } from "@/types/ApiResponse";
@@ -39,7 +40,7 @@ const MyProfile = () => {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [userDetails, setUserDetails] = useState<any>({});
-  const { data: session } = useSession();
+  const { data: session, update } = useSession();
   const user: User = session?.user;
 
   const form = useForm<z.infer<typeof accountSchema>>({
@@ -63,7 +64,17 @@ const MyProfile = () => {
     try {
       const response = await axios.get<ApiResponse>("/api/user");
       if (response.data.success) {
-        form.reset(response.data.data);
+        const details = response.data.data as {
+          fullName?: string;
+          username?: string;
+          monthlySalary?: number;
+        };
+        // Only put the editable fields into the form.
+        form.reset({
+          fullName: details.fullName ?? "",
+          username: details.username ?? "",
+          monthlySalary: details.monthlySalary ?? 0,
+        });
         setUserDetails(response.data.data);
       } else {
         console.log(response.data.message);
@@ -100,6 +111,11 @@ const MyProfile = () => {
         description: response.data.message,
       });
 
+      // Refresh the login session so the new username shows everywhere straight away.
+      if (data.username && data.username !== session?.user?.username) {
+        await update();
+      }
+
       setIsSubmitting(false);
     } catch (error) {
       console.error("Error updating account details:", error);
@@ -132,6 +148,7 @@ const MyProfile = () => {
         title: "Success",
         description: response.data.message,
       });
+      passwordForm.reset();
 
       setIsSubmitting(false);
     } catch (error) {
@@ -195,47 +212,52 @@ const MyProfile = () => {
   };
 
   return (
-    <div className="flex justify-center items-center flex-col py-10">
-      <Tabs
-        defaultValue="account"
-        className="w-[350px] sm:w-[450px] md:w-[600px]"
-      >
+    <div>
+      <PageHeader
+        title="My Profile"
+        description="Update your details, salary and password."
+      />
+      <Tabs defaultValue="account" className="w-full max-w-2xl">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="account">Account</TabsTrigger>
           <TabsTrigger value="password">Password</TabsTrigger>
         </TabsList>
         <TabsContent value="account">
           <Card>
-            <CardHeader>
-              <CardTitle>Account</CardTitle>
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="text-lg">Account</CardTitle>
               <CardDescription>
                 Make changes to your account here. Click save when you are done.
               </CardDescription>
-              <div className="relative mx-auto py-2">
+              <div className="relative mx-auto mt-2 h-24 w-24">
                 <Image
-                  src={userDetails?.avatar || "/profile-pic.png"} // replace with your image path
+                  src={userDetails?.avatar || "/avatar-default.svg"}
                   alt="User Avatar"
                   width={64}
                   height={64}
                   className="w-24 h-24 object-cover rounded-full"
                 />
-                <label
-                  htmlFor="avatarUpload"
-                  className="absolute bottom-2 right-2 bg-gray-800 text-white p-2 rounded-full cursor-pointer"
-                >
-                  <Edit className="w-4 h-4" />
-                </label>
+                {/* The file input is visually hidden but still reachable with Tab;
+                    the round label shows a focus ring when it has focus. */}
                 <input
                   type="file"
                   id="avatarUpload"
-                  className="hidden"
-                  accept="image/*"
+                  className="peer sr-only"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  aria-label="Change profile picture"
                   onChange={onAvatarChange}
                 />
+                <label
+                  htmlFor="avatarUpload"
+                  title="Change profile picture"
+                  className="absolute bottom-0 right-0 cursor-pointer rounded-full border bg-primary p-2 text-primary-foreground shadow hover:bg-primary/90 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
+                >
+                  <Edit className="w-4 h-4" />
+                </label>
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-2 p-4 pt-0 sm:p-6 sm:pt-0">
               <Form {...form}>
                 <form
                   onSubmit={form.handleSubmit(onSubmit)}
@@ -298,13 +320,13 @@ const MyProfile = () => {
         </TabsContent>
         <TabsContent value="password">
           <Card>
-            <CardHeader>
-              <CardTitle>Password</CardTitle>
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="text-lg">Password</CardTitle>
               <CardDescription>
-                Change your password here. After saving, you will be logged out.
+                Change your password here.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-6 p-4 pt-0 sm:p-6 sm:pt-0">
               <Form {...passwordForm}>
                 <form
                   onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}

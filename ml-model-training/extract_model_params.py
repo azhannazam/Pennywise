@@ -41,7 +41,7 @@ print("// Copy these constants directly into your src/app/api/chatbot/route.ts f
 
 print(f"\nconst TFIDF_VOCABULARY = {json.dumps(tfidf_vocabulary_words, indent=2)};")
 print(f"\nconst TFIDF_IDF = {json.dumps(tfidf_idf, indent=2)};")
-print(f"\nconst TFIDF_VOCAB_MAP = {json.dumps(tfidf_vocab_map, indent=2)};") # For quick word-to-index lookup
+print(f"\nconst TFIDF_VOCAB_MAP: {{ [key: string]: number }} = {json.dumps(tfidf_vocab_map, indent=2)};") # For quick word-to-index lookup
 
 print(f"\nconst MODEL_CLASSES = {json.dumps(model_classes, indent=2)};")
 print(f"\nconst MODEL_CLASS_LOG_PRIOR = {json.dumps(model_class_log_prior, indent=2)};")
