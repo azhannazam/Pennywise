@@ -1,4 +1,5 @@
 "use client";
+import { money } from "@/lib/utils";
 
 import CustomBarChart from "@/components/chart/CustomBarChart";
 import CustomLineChart from "@/components/chart/CustomLineChart";
@@ -330,11 +331,11 @@ const Home = () => {
             <div className="flex justify-between items-center">
               <div className="flex flex-col">
                 <span className="text-sm text-muted-foreground">Current</span>
-                <span className="text-lg font-semibold text-green-500">${(saveData?.currentSave || 0).toFixed(2)}</span>
+                <span className="text-lg font-semibold text-green-500">{money(saveData?.currentSave || 0)}</span>
               </div>
               <div className="flex flex-col items-end">
                 <span className="text-sm text-muted-foreground">Goal</span>
-                <span className="text-lg font-semibold">${(goalAmount || 0).toFixed(2)}</span>
+                <span className="text-lg font-semibold">{money(goalAmount || 0)}</span>
               </div>
             </div>
             <div className="space-y-1.5">
@@ -402,8 +403,8 @@ const Home = () => {
                   budgetCategories.categories.slice(0, 5).map((budget: any) => (
                     <tr key={budget._id} className={tableStyles.row}>
                       <td className={tableStyles.td}>{budget?.name}</td>
-                      <td className={tableStyles.td}>${Number(budget?.spent || 0).toFixed(2)}</td>
-                      <td className={tableStyles.td}>${Number(budget?.limit || 0).toFixed(2)}</td>
+                      <td className={tableStyles.td}>{money(Number(budget?.spent || 0))}</td>
+                      <td className={tableStyles.td}>{money(Number(budget?.limit || 0))}</td>
                     </tr>
                   ))
                 ) : (

@@ -1,4 +1,5 @@
 "use client";
+import { money } from "@/lib/utils";
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -70,7 +71,7 @@ const CustomCard: React.FC<CustomCardProps> = ({
           {expenseAmount !== null
             ? title === "Items"
               ? `${expenseAmount}`
-              : `$${Number(expenseAmount).toFixed(2)}`
+              : money(Number(expenseAmount))
             : "0"}
         </CardTitle>
       </CardHeader>

@@ -1,4 +1,5 @@
 "use client";
+import { money } from "@/lib/utils";
 
 import BudgetCard from "@/components/BudgetCard";
 import { PageHeader, Panel, Stat, tableStyles } from "@/components/layout/Page";
@@ -257,8 +258,8 @@ const EditLimitDialog = ({
         <div className="grid gap-4 py-4">
           <div>
             <p className="mb-2"><b>Category: </b><span className="font-semibold">{budget.name}</span></p>
-            <p className="mb-2"><b>Spent this month: </b><span className="font-semibold">${budget.spent.toFixed(2)}</span></p>
-            <p><b>Current limit: </b><span className="font-semibold">${budget.limit.toFixed(2)}</span></p>
+            <p className="mb-2"><b>Spent this month: </b><span className="font-semibold">{money(budget.spent)}</span></p>
+            <p><b>Current limit: </b><span className="font-semibold">{money(budget.limit)}</span></p>
           </div>
           <div className="w-full flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
             <Label htmlFor={`limit-${budget._id}`} className="flex-shrink-0">
@@ -415,12 +416,12 @@ const MyBudget = () => {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Stat icon={<Wallet className="h-4 w-4" />} label="Total budget" value={`$${totalBudgetLimit.toFixed(2)}`} />
-        <Stat icon={<DollarSign className="h-4 w-4" />} label="Total spent" value={`$${totalSpent.toFixed(2)}`} />
+        <Stat icon={<Wallet className="h-4 w-4" />} label="Total budget" value={money(totalBudgetLimit)} />
+        <Stat icon={<DollarSign className="h-4 w-4" />} label="Total spent" value={money(totalSpent)} />
         <Stat
           icon={<PiggyBank className="h-4 w-4" />}
           label="Remaining"
-          value={`$${totalRemaining.toFixed(2)}`}
+          value={money(totalRemaining)}
           tone={totalRemaining < 0 ? "bad" : "good"}
         />
       </div>
@@ -472,7 +473,7 @@ const MyBudget = () => {
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value: number) => `$${value.toFixed(2)}`}
+                    formatter={(value: number) => money(value)}
                     contentStyle={{ backgroundColor: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--popover-foreground))' }}
                     itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
                   />
@@ -510,8 +511,8 @@ const MyBudget = () => {
                 budgetCategories.categories.map((budget: Budget) => (
                   <tr key={budget._id} className={tableStyles.row}>
                     <td className={`${tableStyles.td} font-medium text-foreground`}>{budget.name}</td>
-                    <td className={tableStyles.td}>${budget.spent.toFixed(2)}</td>
-                    <td className={tableStyles.td}>${budget.limit.toFixed(2)}</td>
+                    <td className={tableStyles.td}>{money(budget.spent)}</td>
+                    <td className={tableStyles.td}>{money(budget.limit)}</td>
                     <td className={`${tableStyles.td} py-1.5`}>
                       <div className="flex items-center justify-end gap-1">
                       <EditLimitDialog budget={budget} onSaved={fetchUserBudgets} />

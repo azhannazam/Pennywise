@@ -1,4 +1,5 @@
 "use client";
+import { money } from "@/lib/utils";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "./ui/button";
@@ -79,7 +80,7 @@ const LatestExpenseTable = () => {
                   <td className={tableStyles.td}>{formatDate(expense.date)}</td>
                   <td className={tableStyles.td}>{expense.category}</td>
                   <td className={`${tableStyles.td} hidden max-w-[220px] truncate sm:table-cell`}>{expense.description}</td>
-                  <td className={tableStyles.td}>${Number(expense.amount || 0).toFixed(2)}</td>
+                  <td className={tableStyles.td}>{money(Number(expense.amount || 0))}</td>
                 </tr>
               ))
             ) : (

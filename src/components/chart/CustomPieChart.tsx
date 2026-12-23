@@ -1,4 +1,5 @@
 "use client";
+import { money } from "@/lib/utils";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   PieChart,
@@ -83,7 +84,7 @@ const CustomPieChart: React.FC<{ categoryNames?: string[] }> = ({ categoryNames 
     <Panel
       className="h-full"
       title="Spending by category"
-      description={`${selectedMonth}: $${totalExpense.toFixed(2)} in total`}
+      description={`${selectedMonth}: ${money(totalExpense)} in total`}
       action={
         <Select onValueChange={(value) => setSelectedMonth(value)}>
           <SelectTrigger className="w-[150px]">

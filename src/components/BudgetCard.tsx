@@ -1,3 +1,4 @@
+import { money } from "@/lib/utils";
 // components/BudgetCard.tsx
 // This component displays an individual budget category with a progress bar and status.
 
@@ -40,7 +41,7 @@ const BudgetCard: React.FC<BudgetCardProps> = ({ budget }) => {
         </h3>
         {/* Spent vs. Limit */}
         <p className="text-sm text-muted-foreground">
-          Spent: <span className="font-medium">${budget.spent.toFixed(2)}</span> / Limit: <span className="font-medium">${budget.limit.toFixed(2)}</span>
+          Spent: <span className="font-medium">{money(budget.spent)}</span> / Limit: <span className="font-medium">{money(budget.limit)}</span>
         </p>
       </CardContent>
 

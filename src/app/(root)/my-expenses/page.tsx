@@ -15,7 +15,7 @@ import { Loader2 } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, money } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -545,7 +545,7 @@ const Expenses = () => {
                   <tr key={expense._id} className={tableStyles.row}>
                     <td className={tableStyles.td}>{formatDate(expense.date)}</td>
                     <td className={tableStyles.td}>{expense.category}</td>
-                    <td className={tableStyles.td}>${Number(expense.amount || 0).toFixed(2)}</td>
+                    <td className={tableStyles.td}>{money(Number(expense.amount || 0))}</td>
                     <td className={`${tableStyles.td} py-1.5`}>
                       <div className="flex items-center justify-end gap-1">
                       <Dialog>
@@ -563,7 +563,7 @@ const Expenses = () => {
                             <dt className="text-muted-foreground">Category</dt>
                             <dd>{expense?.category}</dd>
                             <dt className="text-muted-foreground">Amount</dt>
-                            <dd>${Number(expense?.amount || 0).toFixed(2)}</dd>
+                            <dd>{money(Number(expense?.amount || 0))}</dd>
                             <dt className="text-muted-foreground">Date</dt>
                             <dd>{formatDate(expense.date)}</dd>
                           </dl>
