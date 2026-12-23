@@ -7,8 +7,8 @@ import { Toaster } from "@/components/ui/toaster";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Fintech App",
-  description: "User personlized financial dashboard",
+  title: "Pennywise",
+  description: "Personal finance assistant: budgets, expenses, savings goals and AI advice",
 };
 
 export default function RootLayout({
