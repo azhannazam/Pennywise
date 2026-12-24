@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/Page";
@@ -291,12 +292,15 @@ const MyProfile = () => {
                     render={({ field }) => (
                       <FormItem>
                         <Label htmlFor="monthlySalary">Monthly Salary</Label>
-                        <Input
-                          {...field}
-                          type="number"
-                          onChange={(e) =>
-                            field.onChange(Number(e.target.value))
-                          }
+                        <NumberInput
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          inputMode="decimal"
+                          step="0.01"
+                          placeholder="e.g. 3000"
+                          value={field.value}
+                          onValueChange={field.onChange}
                         />
                         <FormMessage />
                       </FormItem>

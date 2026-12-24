@@ -12,7 +12,6 @@ import axios, { AxiosError } from "axios";
 import { useToast } from "@/components/ui/use-toast";
 import { Loader2 } from "lucide-react";
 import { signIn } from "next-auth/react";
-import { MdMoney } from "react-icons/md";
 
 function SignUpForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);

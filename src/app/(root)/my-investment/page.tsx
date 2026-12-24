@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -404,12 +405,15 @@ const MyInvestment = () => {
                 render={({ field }) => (
                   <FormItem>
                     <Label htmlFor="price">Price</Label>
-                    <Input
-                      {...field}
-                      type="number"
-                      onChange={(e) =>
-                        field.onChange(Number(e.target.value))
-                      }
+                    <NumberInput
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      inputMode="decimal"
+                      step="0.01"
+                      placeholder="e.g. 189.99"
+                      value={field.value}
+                      onValueChange={field.onChange}
                     />
                     <FormMessage />
                   </FormItem>
@@ -421,12 +425,15 @@ const MyInvestment = () => {
                 render={({ field }) => (
                   <FormItem>
                     <Label htmlFor="volume">Number of shares</Label>
-                    <Input
-                      {...field}
-                      type="number"
-                      onChange={(e) =>
-                        field.onChange(Number(e.target.value))
-                      }
+                    <NumberInput
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      inputMode="decimal"
+                      step="any"
+                      placeholder="e.g. 10"
+                      value={field.value}
+                      onValueChange={field.onChange}
                     />
                     <FormMessage />
                   </FormItem>

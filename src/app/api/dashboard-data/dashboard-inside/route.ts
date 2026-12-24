@@ -74,8 +74,9 @@ export async function GET(req: Request) {
         startDate.setDate(1); // Ensure start from 1st day of the month
         break;
       case "last year":
-        startDate = new Date(currentDate.getFullYear() - 1, 0, 1); // 1st January of the previous year
-        endDate = new Date(currentDate.getFullYear() - 1, 11, 31, 23, 59, 59); // 31st December of the previous year
+        // The last 12 months, the same as "last year" in the dashboard's spending chart.
+        startDate = new Date(currentDate);
+        startDate.setFullYear(currentDate.getFullYear() - 1);
         break;
       default:
         return new Response(

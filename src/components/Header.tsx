@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { MdOutlineFeaturedPlayList, MdOutlineNotificationsActive } from "react-icons/md";
+import { MdOutlineNotificationsActive } from "react-icons/md";
 import {
   Sheet,
   SheetClose,
@@ -24,7 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { User2, CreditCard, Settings, Keyboard, LogOut, Menu } from "lucide-react";
+import { User2, LogOut, Menu, Sparkles } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import axios, { AxiosError } from "axios";
@@ -211,7 +211,7 @@ const Header = () => {
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="cursor-pointer">
                   <Link href="/my-feedback">
-                    <MdOutlineFeaturedPlayList className="mr-2 h-4 w-4" />
+                    <Sparkles className="mr-2 h-4 w-4" />
                     AI Feedback
                   </Link>
                 </DropdownMenuItem>
@@ -255,15 +255,7 @@ const Header = () => {
                         }
                       )}
                     >
-                      <div className="relative w-6 h-6">
-                        <Image
-                          src={item.imgURL}
-                          alt={item.label}
-                          fill
-                          sizes="24px"
-                          className="transition-all duration-200"
-                        />
-                      </div>
+                      <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                       <p
                         className="text-sm font-medium"
                       >

@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -161,13 +162,15 @@ const CreateCard = ({ fetchUserBudgets }: { fetchUserBudgets: () => void }) => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Budget amount</FormLabel>
-                    <Input
-                      {...field}
-                      name="limit"
-                      type="number"
-                      placeholder="e.g., 500"
-                      onChange={(e) => field.onChange(Number(e.target.value))}
-
+                    <NumberInput
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      inputMode="decimal"
+                      step="0.01"
+                      placeholder="e.g. 500"
+                      value={field.value}
+                      onValueChange={field.onChange}
                     />
                     <FormMessage />
                   </FormItem>
@@ -268,7 +271,9 @@ const EditLimitDialog = ({
             <Input
               id={`limit-${budget._id}`}
               type="number"
-              min={1}
+              inputMode="decimal"
+              step="0.01"
+              min={0.01}
               value={limit}
               onChange={(e) => setLimit(e.target.value)}
               className="flex-grow"

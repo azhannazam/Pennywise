@@ -11,7 +11,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
-import { MdInvertColors, MdMoney } from "react-icons/md";
 import { z } from "zod";
 
 // Where to go after signing in. Only same-site paths are allowed. The value is parsed

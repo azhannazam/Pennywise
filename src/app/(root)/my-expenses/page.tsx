@@ -2,6 +2,7 @@
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader, Pager, Panel, tableStyles } from "@/components/layout/Page";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   Select,
   SelectContent,
@@ -141,7 +142,7 @@ const EditExpenseDialog = ({
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
             <Label htmlFor={`amount-${expense._id}`}>Amount</Label>
-            <Input id={`amount-${expense._id}`} type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input id={`amount-${expense._id}`} type="number" inputMode="decimal" step="0.01" min={0.01} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor={`date-${expense._id}`}>Date</Label>
@@ -360,10 +361,15 @@ const Expenses = () => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Amount</FormLabel>
-                    <Input
-                      {...field}
-                      type="number"
-                      onChange={(e) => field.onChange(Number(e.target.value))}
+                    <NumberInput
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      inputMode="decimal"
+                      step="0.01"
+                      placeholder="e.g. 25.50"
+                      value={field.value}
+                      onValueChange={field.onChange}
                     />
                     <FormMessage />
                   </FormItem>
@@ -521,13 +527,14 @@ const Expenses = () => {
 
           {/* The table scrolls sideways on small screens instead of being cut off. */}
           <p className="sm:hidden text-xs text-muted-foreground pb-2">
-            Swipe the table sideways to see Details, Edit and Delete.
+            Swipe the table sideways to see Edit and Delete.
           </p>
           <div className={tableStyles.wrapper}>
-          <table className={`${tableStyles.table} min-w-[560px]`}>
+          <table className={`${tableStyles.table} min-w-[640px]`}>
             <thead className={tableStyles.head}>
               <tr>
                 <th scope="col" className={tableStyles.th}>Date</th>
+                <th scope="col" className={tableStyles.th}>Description</th>
                 <th scope="col" className={tableStyles.th}>Category</th>
                 <th scope="col" className={tableStyles.th}>Amount</th>
                 <th scope="col" className={`${tableStyles.th} text-right`}>Actions</th>
@@ -536,7 +543,7 @@ const Expenses = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={4} className={tableStyles.empty}>
+                  <td colSpan={5} className={tableStyles.empty}>
                     <Loader2 className="h-5 w-5 animate-spin mx-auto text-primary" />
                   </td>
                 </tr>
@@ -544,31 +551,16 @@ const Expenses = () => {
                 expenses.map((expense, index) => (
                   <tr key={expense._id} className={tableStyles.row}>
                     <td className={tableStyles.td}>{formatDate(expense.date)}</td>
+                    <td className={tableStyles.td}>
+                      {/* Long descriptions are cut off; hovering shows the whole text. */}
+                      <span className="block max-w-[16rem] truncate" title={expense.description || undefined}>
+                        {expense.description || <span className="text-muted-foreground">—</span>}
+                      </span>
+                    </td>
                     <td className={tableStyles.td}>{expense.category}</td>
                     <td className={tableStyles.td}>{money(Number(expense.amount || 0))}</td>
                     <td className={`${tableStyles.td} py-1.5`}>
                       <div className="flex items-center justify-end gap-1">
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button variant="ghost" size="sm" className="text-primary hover:text-primary">Details</Button>
-                        </DialogTrigger>
-                        <DialogContent className="w-[calc(100%-2rem)] max-w-md">
-                          <DialogHeader>
-                            <DialogTitle>Expense details</DialogTitle>
-                            <DialogDescription className="break-words">
-                              {expense?.description}
-                            </DialogDescription>
-                          </DialogHeader>
-                          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 py-2 text-sm">
-                            <dt className="text-muted-foreground">Category</dt>
-                            <dd>{expense?.category}</dd>
-                            <dt className="text-muted-foreground">Amount</dt>
-                            <dd>{money(Number(expense?.amount || 0))}</dd>
-                            <dt className="text-muted-foreground">Date</dt>
-                            <dd>{formatDate(expense.date)}</dd>
-                          </dl>
-                        </DialogContent>
-                      </Dialog>
                       <EditExpenseDialog
                         expense={expense}
                         categories={budgetCategories?.categories ?? []}
@@ -608,7 +600,7 @@ const Expenses = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={4} className={tableStyles.empty}>
+                  <td colSpan={5} className={tableStyles.empty}>
                     No expenses found. Add a new expense above.
                   </td>
                 </tr>
