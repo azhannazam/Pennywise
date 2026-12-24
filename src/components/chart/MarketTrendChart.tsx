@@ -80,16 +80,18 @@ const MarketBarChart: React.FC<{ data: Row[] }> = ({ data }) => {
   if (data.length === 0) {
     return <p className="py-12 text-center text-sm text-muted-foreground">No market data to show.</p>;
   }
-  // Bars always start at 0. Leave room past the longest bar for its label: on the
-  // right for gains, on the left for losses.
-  const allNegative = data.every((row) => row.change < 0);
-  const domain: [number, number] = [
-    Math.min(0, ...data.map((r) => r.change)) * 1.25,
-    Math.max(0, ...data.map((r) => r.change)) * 1.25,
-  ];
+  // Bars always start at 0, with room past the longest bar for its label.
+  // ("right" puts a loss's label at the left end of its bar: recharts flips it.)
+  const low = Math.min(0, ...data.map((r) => r.change)) * 1.25;
+  const high = Math.max(0, ...data.map((r) => r.change)) * 1.25;
+  // Round the ends to a whole 1, 2 or 5 step so the ticks come out even.
+  const raw = (high - low) / 4 || 1;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * magnitude).find((v) => v >= raw) ?? raw;
+  const domain: [number, number] = [Math.floor(low / step) * step, Math.ceil(high / step) * step];
   return (
     <ResponsiveContainer width="100%" height={Math.max(220, data.length * 30 + 40)}>
-      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }}>
+      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 48 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
         <XAxis
           type="number"
@@ -112,7 +114,7 @@ const MarketBarChart: React.FC<{ data: Row[] }> = ({ data }) => {
           ))}
           <LabelList
             dataKey="change"
-            position={allNegative ? "left" : "right"}
+            position="right"
             formatter={(v: any) => formatChange(Number(v))}
             style={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
           />

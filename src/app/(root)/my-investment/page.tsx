@@ -429,7 +429,7 @@ const MyInvestment = () => {
                       name={field.name}
                       ref={field.ref}
                       onBlur={field.onBlur}
-                      inputMode="numeric"
+                      inputMode="decimal"
                       step="any"
                       placeholder="e.g. 10"
                       value={field.value}
