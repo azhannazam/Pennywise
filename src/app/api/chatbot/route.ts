@@ -2224,6 +2224,28 @@ async function buildUserFinanceSummary(
   return lines.join('\n');
 }
 
+// The chat page sends the last few messages so follow-up questions ("what about food?")
+// make sense. Only well-formed entries are kept, and each is shortened, so the prompt
+// stays small and a client can't send unlimited text.
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_HISTORY_TEXT = 1500;
+
+function conversationContext(history: unknown): string {
+  if (!Array.isArray(history)) return '';
+  return history
+    .filter(
+      (m): m is { role: 'user' | 'assistant'; text: string } =>
+        !!m &&
+        typeof m === 'object' &&
+        (m.role === 'user' || m.role === 'assistant') &&
+        typeof m.text === 'string' &&
+        m.text.trim() !== ''
+    )
+    .slice(-MAX_HISTORY_MESSAGES)
+    .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text.trim().slice(0, MAX_HISTORY_TEXT).replace(/"""/g, '"')}`)
+    .join('\n');
+}
+
 export async function POST(req: NextRequest) {
   try {
     // Login required: the answer uses the user's data, and it protects the free AI quota.
@@ -2232,7 +2254,7 @@ export async function POST(req: NextRequest) {
 
     const body = await readJson(req);
     if (!body) return badJson();
-    const { question } = body as Record<string, any>;
+    const { question, history } = body as Record<string, any>;
     if (typeof question !== 'string' || !question.trim()) {
       return NextResponse.json({ error: 'Please type a question.' }, { status: 400 });
     }
@@ -2265,12 +2287,14 @@ export async function POST(req: NextRequest) {
         role = 'You are a helpful personal finance assistant covering budgeting, expenses, saving and investing.';
     }
 
+    const earlier = conversationContext(history);
+
     const prompt = `${role}
 ${rules}
 
 The user's financial data from the Pennywise app:
 ${financeSummary}
-
+${earlier ? `\nEarlier in this conversation (use it to understand follow-up questions; answer only the new question):\n${earlier}\n` : ""}
 User question: """${question.trim()}"""`;
 
     const answer = await generateText(prompt);

@@ -1,8 +1,10 @@
 "use client";
-import { cn, money } from "@/lib/utils";
+import { useMoney } from "@/context/CurrencyContext";
+import { cn } from "@/lib/utils";
 
 import React, { useEffect, useState } from "react";
 import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Skeleton } from "./ui/skeleton";
 import axios from "axios";
 
 interface CustomCardProps {
@@ -16,6 +18,7 @@ interface CustomCardProps {
 }
 
 const CustomCard: React.FC<CustomCardProps> = ({ title, description, period, className }) => {
+  const money = useMoney();
   const [value, setValue] = useState<number | null>(null);
 
   useEffect(() => {
@@ -39,7 +42,13 @@ const CustomCard: React.FC<CustomCardProps> = ({ title, description, period, cla
       <CardHeader className="space-y-1 p-4 sm:p-5">
         <CardDescription>{description}</CardDescription>
         <CardTitle className="text-xl sm:text-3xl">
-          {value === null ? "…" : title === "Items" ? `${value}` : money(value)}
+          {value === null ? (
+            <Skeleton className="h-8 w-28" />
+          ) : title === "Items" ? (
+            `${value}`
+          ) : (
+            money(value)
+          )}
         </CardTitle>
         <p className="text-xs text-muted-foreground first-letter:uppercase">{period}</p>
       </CardHeader>

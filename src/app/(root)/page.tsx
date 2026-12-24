@@ -1,5 +1,5 @@
 "use client";
-import { money } from "@/lib/utils";
+import { useMoney } from "@/context/CurrencyContext";
 
 import CustomBarChart from "@/components/chart/CustomBarChart";
 import DailySpendingChart from "@/components/chart/DailySpendingChart";
@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -41,14 +42,17 @@ import axios, { AxiosError } from "axios";
 import { User } from "next-auth";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 import { MdSavings } from "react-icons/md";
 
 const Home = () => {
+  const money = useMoney();
   const { data: session } = useSession();
   const user: User = session?.user;
   const [saveData, setSaveData] = useState<any>({});
   const [budgetCategories, setBudgetCategories] = useState<any>({});
+  const [budgetsLoading, setBudgetsLoading] = useState<boolean>(true);
   // Saved goal (from the server) and the value typed in the dialog are kept apart,
   // so typing doesn't move the progress bar before the goal is saved.
   const [goalAmount, setGoalAmount] = useState<number>(0);
@@ -56,6 +60,7 @@ const Home = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingRest, setLoadingReset] = useState<boolean>(false);
   const [goalDialogOpen, setGoalDialogOpen] = useState<boolean>(false);
+  const [goalLoading, setGoalLoading] = useState<boolean>(true);
   const [range, setRange] = useState<string>("last 30 days");
   const [rangeBar, setRangeBar] = useState<string>("last 6 months");
   // One time range for the three figures at the top of the page.
@@ -79,6 +84,8 @@ const Home = () => {
       if (axiosError.response?.status !== 404) {
         console.error(axiosError.response?.data.message ?? "Error fetching saving goal");
       }
+    } finally {
+      setGoalLoading(false);
     }
   }, []);
 
@@ -95,6 +102,8 @@ const Home = () => {
         axiosError.response?.data.message ??
         "Error while fetching user details";
       toast({ description: errorMessage });
+    } finally {
+      setBudgetsLoading(false);
     }
   }, [toast]);
 
@@ -201,13 +210,15 @@ const Home = () => {
     router.push(route);
   }
 
+  // The dropdown always shows the range the chart is using.
   const rangeSelect = (
+    value: string,
     onChange: (value: string) => void,
     options: [string, string][]
   ) => (
-    <Select onValueChange={onChange}>
-      <SelectTrigger className="w-[150px]">
-        <SelectValue placeholder="Select a time" />
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="w-[150px]" aria-label="Time range">
+        <SelectValue />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
@@ -250,7 +261,7 @@ const Home = () => {
         <CustomCard title="Savings" description="Saved" period={period} />
         <CustomCard title="Items" description="Expenses recorded" period={period} className="col-span-2 sm:col-span-1" />
 
-        <Card className="col-span-2 flex h-full w-full flex-col justify-between sm:col-span-1">
+        <Card id="savings-goal" className="col-span-2 flex h-full w-full scroll-mt-24 flex-col justify-between sm:col-span-1">
           <CardHeader className="space-y-2 p-4 pb-2 sm:p-5 sm:pb-2">
             <div className="flex items-center justify-between">
               <CardDescription className="text-sm">Savings goal</CardDescription>
@@ -274,7 +285,7 @@ const Home = () => {
                       </Label>
                       <Input
                         id="goalAmount"
-                        placeholder="$1000"
+                        placeholder="e.g. 1000"
                         className="col-span-3"
                         type="number"
                         value={goalInput}
@@ -317,25 +328,39 @@ const Home = () => {
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-5 sm:pt-0">
-            <div className="flex justify-between items-center">
-              <div className="flex flex-col">
-                <span className="text-sm text-muted-foreground">Current</span>
-                <span className="text-lg font-semibold text-green-500">{money(saveData?.currentSave || 0)}</span>
+            {goalLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-2.5 w-full" />
               </div>
-              <div className="flex flex-col items-end">
-                <span className="text-sm text-muted-foreground">Goal</span>
-                <span className="text-lg font-semibold">{money(goalAmount || 0)}</span>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Progress 
-                value={progressValue} 
-                className="h-2.5 bg-muted"
-              />
-              <div className="text-right text-sm text-muted-foreground">
-                {progressValue.toFixed(0)}% completed
-              </div>
-            </div>
+            ) : goalAmount > 0 ? (
+              <>
+                {/* Wraps onto two lines when long amounts (e.g. "RM 10,000.00") don't fit side by side. */}
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-sm text-muted-foreground">Current</span>
+                    <span className="text-lg font-semibold text-green-500 xl:text-base">{money(saveData?.currentSave || 0)}</span>
+                  </div>
+                  <div className="ml-auto flex min-w-0 flex-col items-end">
+                    <span className="text-sm text-muted-foreground">Goal</span>
+                    <span className="text-lg font-semibold xl:text-base">{money(goalAmount || 0)}</span>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Progress 
+                    value={progressValue} 
+                    className="h-2.5 bg-muted"
+                  />
+                  <div className="text-right text-sm text-muted-foreground">
+                    {progressValue.toFixed(0)}% completed
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No goal yet. Use <span className="font-medium text-foreground">Create Goals</span> to set an amount and track your progress.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -344,7 +369,7 @@ const Home = () => {
         <Panel
           title="Expenses over time"
           description="Spending per day or per month"
-          action={rangeSelect(setRange, [
+          action={rangeSelect(range, setRange, [
             ["last 7 days", "Last 7 days"],
             ["last 30 days", "Last 30 days"],
             ["last month", "Last month"],
@@ -357,7 +382,7 @@ const Home = () => {
         <Panel
           title="Expenses vs savings"
           description="Per month or per year"
-          action={rangeSelect(setRangeBar, [
+          action={rangeSelect(rangeBar, setRangeBar, [
             ["last 6 months", "Last 6 months"],
             ["last 6 year", "Last 6 years"],
           ])}
@@ -388,7 +413,15 @@ const Home = () => {
                 </tr>
               </thead>
               <tbody>
-                {budgetCategories?.categories?.length > 0 ? (
+                {budgetsLoading ? (
+                  [0, 1, 2].map((i) => (
+                    <tr key={i} className={tableStyles.row}>
+                      <td colSpan={3} className={tableStyles.td}>
+                        <Skeleton className="h-5 w-full" />
+                      </td>
+                    </tr>
+                  ))
+                ) : budgetCategories?.categories?.length > 0 ? (
                   budgetCategories.categories.slice(0, 5).map((budget: any) => (
                     <tr key={budget._id} className={tableStyles.row}>
                       <td className={tableStyles.td}>{budget?.name}</td>
@@ -399,7 +432,10 @@ const Home = () => {
                 ) : (
                   <tr>
                     <td colSpan={3} className={tableStyles.empty}>
-                      No budgets yet. Create one on the My Budget page.
+                      <p>No budgets yet.</p>
+                      <Link href="/my-budget" className="mt-1 inline-block font-medium text-primary hover:underline">
+                        Create your first budget
+                      </Link>
                     </td>
                   </tr>
                 )}

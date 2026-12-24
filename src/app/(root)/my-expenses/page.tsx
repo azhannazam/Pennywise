@@ -1,4 +1,5 @@
 "use client";
+import { useMoney } from "@/context/CurrencyContext";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader, Pager, Panel, tableStyles } from "@/components/layout/Page";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import { Loader2 } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
-import { cn, money } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -177,6 +178,7 @@ const EditExpenseDialog = ({
 };
 
 const Expenses = () => {
+  const money = useMoney();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [date, setDate] = useState<Date>(() => new Date());
   const [budgetCategories, setBudgetCategories] = useState<any>({});
@@ -470,18 +472,19 @@ const Expenses = () => {
           <div className="flex flex-col flex-wrap gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <Select
-                defaultValue=""
+                value={timeFilter ?? "all"}
                 onValueChange={(value) => {
-                  setTimeFilter(value);
+                  setTimeFilter(value === "all" ? null : value);
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="All time" />
+                <SelectTrigger className="w-[180px]" aria-label="Time range">
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     <SelectLabel>Time range</SelectLabel>
+                    <SelectItem value="all">All time</SelectItem>
                     <SelectItem value="last 7 days">Last 7 days</SelectItem>
                     <SelectItem value="last 30 days">Last 30 days</SelectItem>
                     <SelectItem value="last month">Last month</SelectItem>
@@ -515,7 +518,7 @@ const Expenses = () => {
                 type="text"
                 id="table-search"
                 className="w-full ps-9 sm:w-72"
-                placeholder="Search category"
+                placeholder="Search description or category"
                 value={searchCategory || ""}
                 onChange={(e) => {
                   setSearchCategory(e.target.value);

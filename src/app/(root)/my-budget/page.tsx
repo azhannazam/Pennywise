@@ -1,5 +1,5 @@
 "use client";
-import { money } from "@/lib/utils";
+import { useMoney } from "@/context/CurrencyContext";
 
 import BudgetCard from "@/components/BudgetCard";
 import { PageHeader, Panel, Stat, tableStyles } from "@/components/layout/Page";
@@ -206,6 +206,7 @@ const EditLimitDialog = ({
   budget: Budget;
   onSaved: () => void;
 }) => {
+  const money = useMoney();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState<string>(String(budget.limit));
@@ -298,6 +299,7 @@ const toMonthParam = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 const MyBudget = () => {
+  const money = useMoney();
   const [budgetCategories, setBudgetCategories] = useState<BudgetCategoriesResponse | null>(null);
   const { data: session } = useSession();
   const { toast } = useToast();

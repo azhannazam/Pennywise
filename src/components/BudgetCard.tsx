@@ -1,8 +1,8 @@
+import { useMoney } from "@/context/CurrencyContext";
 // components/BudgetCard.tsx
 // This component displays an individual budget category with a progress bar and status.
 
 import React from 'react';
-import { money } from "@/lib/utils";
 import { Card, CardContent } from './ui/card'; // Ensure CardContent is imported
 
 // Define the interface for a single budget item for better type safety
@@ -21,6 +21,7 @@ interface BudgetCardProps {
 }
 
 const BudgetCard: React.FC<BudgetCardProps> = ({ budget }) => {
+  const money = useMoney();
   // Calculate the percentage of the budget spent
   const percentageSpent = budget.limit > 0 ? (budget.spent / budget.limit) * 100 : 0;
 

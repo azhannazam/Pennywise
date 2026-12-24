@@ -13,6 +13,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useCurrency } from "@/context/CurrencyContext";
+import { CURRENCIES, DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/currency";
+import { money } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/Page";
 import { useToast } from "@/components/ui/use-toast";
@@ -50,8 +60,10 @@ const MyProfile = () => {
       fullName: "",
       username: "",
       monthlySalary: 1,
+      currency: DEFAULT_CURRENCY,
     },
   });
+  const { setCurrency } = useCurrency();
 
   const passwordForm = useForm<z.infer<typeof passwordSchema>>({
     resolver: zodResolver(passwordSchema),
@@ -69,12 +81,14 @@ const MyProfile = () => {
           fullName?: string;
           username?: string;
           monthlySalary?: number;
+          currency?: string;
         };
         // Only put the editable fields into the form.
         form.reset({
           fullName: details.fullName ?? "",
           username: details.username ?? "",
           monthlySalary: details.monthlySalary ?? 0,
+          currency: isCurrencyCode(details.currency) ? details.currency : DEFAULT_CURRENCY,
         });
         setUserDetails(response.data.data);
       } else {
@@ -111,6 +125,9 @@ const MyProfile = () => {
         title: "Success",
         description: response.data.message,
       });
+
+      // Every amount in the app switches to the new currency straight away.
+      setCurrency(data.currency);
 
       // Refresh the login session so the new username shows everywhere straight away.
       if (data.username && data.username !== session?.user?.username) {
@@ -216,7 +233,7 @@ const MyProfile = () => {
     <div>
       <PageHeader
         title="My Profile"
-        description="Update your details, salary and password."
+        description="Update your details, salary, currency and password."
       />
       <Tabs defaultValue="account" className="w-full max-w-2xl">
         <TabsList className="grid w-full grid-cols-2">
@@ -302,6 +319,32 @@ const MyProfile = () => {
                           value={field.value}
                           onValueChange={field.onChange}
                         />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    name="currency"
+                    control={form.control}
+                    render={({ field }) => (
+                      <FormItem>
+                        <Label htmlFor="currency">Currency</Label>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger id="currency" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CURRENCIES.map((c) => (
+                              <SelectItem key={c.code} value={c.code}>
+                                {c.code} – {c.label} ({money(1234.5, c.code)})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          Changes how amounts are shown. Amounts you have entered are not converted.
+                        </p>
                         <FormMessage />
                       </FormItem>
                     )}

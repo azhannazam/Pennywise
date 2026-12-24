@@ -1,5 +1,5 @@
 "use client";
-import { money } from "@/lib/utils";
+import { useMoney } from "@/context/CurrencyContext";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "./ui/button";
@@ -7,9 +7,13 @@ import { Panel, tableStyles } from "./layout/Page";
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Skeleton } from "./ui/skeleton";
 
 const LatestExpenseTable = () => {
+  const money = useMoney();
   const [expenses, setExpenses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const router = useRouter();
 
   const fetchUserExpenses = useCallback(async () => {
@@ -31,6 +35,8 @@ const LatestExpenseTable = () => {
       let errorMessage =
         axiosError.response?.data.message ??
         "Error while fetching expenses details";
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -74,7 +80,15 @@ const LatestExpenseTable = () => {
             </tr>
           </thead>
           <tbody>
-            {expenses.length > 0 ? (
+            {loading ? (
+              [0, 1, 2].map((i) => (
+                <tr key={i} className={tableStyles.row}>
+                  <td colSpan={4} className={tableStyles.td}>
+                    <Skeleton className="h-5 w-full" />
+                  </td>
+                </tr>
+              ))
+            ) : expenses.length > 0 ? (
               expenses.map((expense, index) => (
                 <tr key={expense._id ?? index} className={tableStyles.row}>
                   <td className={tableStyles.td}>{formatDate(expense.date)}</td>
@@ -86,7 +100,10 @@ const LatestExpenseTable = () => {
             ) : (
               <tr>
                 <td colSpan={4} className={tableStyles.empty}>
-                  No expenses yet. Add one on the My Expenses page.
+                  <p>No expenses yet.</p>
+                  <Link href="/my-expenses" className="mt-1 inline-block font-medium text-primary hover:underline">
+                    Add your first expense
+                  </Link>
                 </td>
               </tr>
             )}

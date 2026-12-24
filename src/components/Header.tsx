@@ -1,4 +1,5 @@
 "use client";
+import { useMoney } from "@/context/CurrencyContext";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { MdOutlineNotificationsActive } from "react-icons/md";
@@ -13,7 +14,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { cn, money } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { sidebarLinks } from "@/constants";
 import {
   DropdownMenu,
@@ -31,7 +32,16 @@ import axios, { AxiosError } from "axios";
 import { ApiResponse } from "@/types/ApiResponse";
 import { useToast } from "./ui/use-toast";
 
+// Shown in the notifications for things the user hasn't set up yet.
+const SETUP_TIPS: Record<string, string> = {
+  budget: "Set up your first budget",
+  expense: "Add your first expense",
+  stock: "Add a stock you own to follow its news",
+  savegoal: "Set a savings goal on the dashboard",
+};
+
 const Header = () => {
+  const money = useMoney();
   const pathname = usePathname();
   const [userDetails, setUserDetails] = useState<any>({});
   const [userNotifications, setUserNotifications] = useState<any>({});
@@ -110,6 +120,9 @@ const Header = () => {
     }
   }, [session, fetchUserDetails, fetchUserNotifications, fetchUserData]);
 
+  // userData lists what the user has set up; "budget" is false until they create one.
+  const hasBudgets = userData.some((item) => item.name === "budget" && item.flag === true);
+
   return (
     <div>
       {/* Header */}
@@ -141,47 +154,40 @@ const Header = () => {
             </PopoverTrigger>
             <PopoverContent align="end" collisionPadding={12} className="w-80 max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto">
               <div className="grid gap-4">
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <h4 className="font-medium leading-none">Notifications</h4>
                   <p className="text-sm text-muted-foreground">
-                    See all notifications here
+                    Budget alerts from the last 30 days, and things left to set up.
                   </p>
                 </div>
                 <div className="grid gap-2 text-sm">
                   {userNotifications?.categories?.length > 0 ? (
-                    userNotifications.categories.map((notifciation: any) => (
-                      <div
-                        key={notifciation?._id}
-                        className="pt-1 pb-4 border-b"
-                      >
-                        <p>Budget limit of {notifciation?.name} has been reached</p>
-                        <div className="flex justify-between">
-                          <span>{money(notifciation?.spent)} spent</span>
-                          <span className="pr-8">
-                            {money(notifciation?.limit)} budget
-                          </span>
-                        </div>
+                    userNotifications.categories.map((alert: any, index: number) => (
+                      <div key={alert?._id ?? index} className="border-b pb-3 pt-1">
+                        <p className="font-medium">
+                          <span className="text-red-500">Limit reached:</span> {alert?.name}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {money(alert?.spent)} spent of a {money(alert?.limit)} limit
+                        </p>
                       </div>
                     ))
                   ) : (
-                    <div className="pt-1 pb-4 border-b">
-                      No notifications Available on budget
-                    </div>
+                    <p className="border-b pb-3 pt-1 text-muted-foreground">
+                      {hasBudgets ? "No budget alerts. You're within all your limits." : "No budget alerts."}
+                    </p>
                   )}
-                  {userData.length > 0 &&
-                    userData.map((data, index) =>
-                      data.flag === false ? (
-                        <Link
-                          href={data?.route}
-                          key={index}
-                          className="pt-1 pb-4 border-b"
-                        >
-                          Add new {data.name} details
-                        </Link>
-                      ) : (
-                        ""
-                      )
-                    )}
+                  {userData
+                    .filter((item) => item.flag === false && SETUP_TIPS[item.name])
+                    .map((item) => (
+                      <Link
+                        href={item.name === "savegoal" ? "/#savings-goal" : item.route}
+                        key={item.name}
+                        className="border-b pb-3 pt-1 text-primary hover:underline"
+                      >
+                        {SETUP_TIPS[item.name]}
+                      </Link>
+                    ))}
                 </div>
               </div>
             </PopoverContent>
