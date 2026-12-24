@@ -55,11 +55,17 @@ const BudgetCard: React.FC<BudgetCardProps> = ({ budget }) => {
             style={{ width: `${Math.min(percentageSpent, 100)}%` }}
           ></div>
         </div>
-        {/* Display percentage and status */}
-        <p className={`text-xs mt-1 text-right font-medium ${percentageSpent > 100 ? 'text-red-500' : 'text-muted-foreground'}`}>
-          {percentageSpent.toFixed(0)}% used
-          {percentageSpent > 100 && <span className="ml-1 font-bold"> (Over Budget!)</span>}
-        </p>
+        {/* How much is left (or how far over), and the percentage used */}
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs font-medium">
+          <span className={percentageSpent > 100 ? "text-red-500" : percentageSpent > 75 ? "text-yellow-500" : "text-muted-foreground"}>
+            {budget.spent > budget.limit
+              ? `${money(budget.spent - budget.limit)} over`
+              : `${money(budget.limit - budget.spent)} left`}
+          </span>
+          <span className={percentageSpent > 100 ? "text-red-500" : "text-muted-foreground"}>
+            {percentageSpent.toFixed(0)}% used
+          </span>
+        </div>
       </div>
     </Card>
   );

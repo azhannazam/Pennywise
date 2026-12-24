@@ -163,11 +163,13 @@ const CreateCard = ({ fetchUserBudgets }: { fetchUserBudgets: () => void }) => {
                     <FormLabel>Budget amount</FormLabel>
                     <Input
                       {...field}
-                      name="limit"
                       type="number"
-                      placeholder="e.g., 500"
-                      onChange={(e) => field.onChange(Number(e.target.value))}
-
+                      inputMode="decimal"
+                      step="0.01"
+                      placeholder="e.g. 500"
+                      // Show an empty box instead of a 0 you have to delete first.
+                      value={field.value === 0 ? "" : field.value}
+                      onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
                     />
                     <FormMessage />
                   </FormItem>
@@ -268,7 +270,9 @@ const EditLimitDialog = ({
             <Input
               id={`limit-${budget._id}`}
               type="number"
-              min={1}
+              inputMode="decimal"
+              step="0.01"
+              min={0.01}
               value={limit}
               onChange={(e) => setLimit(e.target.value)}
               className="flex-grow"

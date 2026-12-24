@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
-  LineChart,
-  Line,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  LabelList,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
 } from "recharts";
 import {
   Select,
@@ -18,27 +19,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { stockData } from "@/constants";
-import { useToast } from "../ui/use-toast";
-import axios, { AxiosError } from "axios";
-import { ApiResponse } from "@/types/ApiResponse";
 import { Panel } from "../layout/Page";
 
 type StockItem = {
   ticker: string;
   price: string;
   volume: string;
-  details: {
-    Symbol?: string;
-    AssetType?: string;
-    Name?: string;
-    Currency?: string;
-    Country?: string;
-    Sector?: string;
-    Industry?: string;
-    Address?: string;
-    OfficialSite?: string;
-  };
+  change_amount?: string;
+  change_percentage?: string;
+  details?: Record<string, string | undefined>;
 };
 
 type StockData = {
@@ -49,70 +38,78 @@ type StockData = {
 
 type StockCategory = keyof StockData;
 
-// Process data for the chart
-const processData = (
-  data: StockItem[]
-): { name: string; price: number; volume: number }[] => {
-  return data?.map((item) => ({
-    name: item.ticker,
-    price: parseFloat(item.price),
-    volume: parseInt(item.volume, 10),
-  }));
+type Row = { name: string; change: number; price: number; volume: number };
+
+// The chart shows the ten biggest moves; the table further down lists them all.
+const CHART_ROWS = 10;
+
+const processData = (data: StockItem[] | undefined): Row[] =>
+  (data ?? [])
+    .map((item) => ({
+      name: item.ticker,
+      change: parseFloat(item.change_percentage ?? ""),
+      price: parseFloat(item.price),
+      volume: parseInt(item.volume, 10),
+    }))
+    .filter((row) => Number.isFinite(row.change))
+    .slice(0, CHART_ROWS);
+
+const formatVolume = (value: number) => {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
+  return `${value}`;
 };
 
-// Custom Tooltip Component
-const CustomTooltip = ({
-    active,
-    payload,
-  }: {
-    active?: boolean;
-    payload?: any;
-  }) => {
-    if (active && payload && payload.length) {
-      const { name, price, volume } = payload[0].payload;
-      return (
-        <div className="custom-tooltip rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md">
-          <p className="label">Ticker: {name}</p>
-          <p className="intro">Price: ${price}</p>
-          <p className="desc">Volume: {volume}</p>
-        </div>
-      );
-    }
-  
-    return null;
-  };
+const formatChange = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
 
-  const formatYAxisTick = (value: any) => {
-    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
-    if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
-    return value;
-  };
-
-
-// Line chart component
-const MarketLineChart: React.FC<{
-  data: { name: string; price: number; volume: number }[];
-}> = ({ data }) => {
+const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: any }) => {
+  if (!active || !payload?.length) return null;
+  const { name, change, price, volume } = payload[0].payload as Row;
   return (
-    <ResponsiveContainer width="100%" minHeight={300}>
-      <LineChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-        <XAxis dataKey="name" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
-        {/* Volume (millions) and price (dollars) differ hugely, so each has its own axis. */}
-        <YAxis yAxisId="volume" tickFormatter={formatYAxisTick} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
-        <YAxis yAxisId="price" orientation="right" tickFormatter={(v) => `$${v}`} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} stroke="hsl(var(--border))" />
-        <Tooltip content={CustomTooltip} />
-        <Legend />
-        <Line
-          yAxisId="price"
-          type="monotone"
-          dataKey="price"
-          stroke="#3b82f6"
-          strokeWidth={2}
-          activeDot={{ r: 6 }}
+    <div className="rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md">
+      <p className="font-semibold">{name}</p>
+      <p className={change >= 0 ? "text-green-500" : "text-red-500"}>Change: {formatChange(change)}</p>
+      <p>Price: ${price}</p>
+      <p>Volume: {formatVolume(volume)}</p>
+    </div>
+  );
+};
+
+// One bar per stock; its length is today's % change.
+const MarketBarChart: React.FC<{ data: Row[] }> = ({ data }) => {
+  if (data.length === 0) {
+    return <p className="py-12 text-center text-sm text-muted-foreground">No market data to show.</p>;
+  }
+  return (
+    <ResponsiveContainer width="100%" height={Math.max(220, data.length * 30 + 40)}>
+      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 48 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+        <XAxis
+          type="number"
+          tickFormatter={formatChange}
+          tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+          stroke="hsl(var(--border))"
         />
-        <Line yAxisId="volume" type="monotone" dataKey="volume" stroke="#94a3b8" />
-      </LineChart>
+        <YAxis
+          type="category"
+          dataKey="name"
+          width={64}
+          tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+          stroke="hsl(var(--border))"
+        />
+        <Tooltip content={CustomTooltip} cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }} />
+        <Bar dataKey="change" radius={4} maxBarSize={18}>
+          {data.map((row) => (
+            <Cell key={row.name} fill={row.change >= 0 ? "#22c55e" : "#ef4444"} />
+          ))}
+          <LabelList
+            dataKey="change"
+            position="right"
+            formatter={(v: any) => formatChange(Number(v))}
+            style={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
+          />
+        </Bar>
+      </BarChart>
     </ResponsiveContainer>
   );
 };
@@ -133,7 +130,7 @@ const MarketTrendChart: React.FC<{ investmentData: StockData; notice?: React.Rea
     <Panel
       className="h-full"
       title="Market trends"
-      description="Price and volume of today's biggest movers."
+      description="Today's biggest moves, in % change. The table below lists every stock."
       action={
         <Select
           onValueChange={(value) => setStockCategory(value as StockCategory)}
@@ -152,7 +149,7 @@ const MarketTrendChart: React.FC<{ investmentData: StockData; notice?: React.Rea
       }
     >
       {notice}
-      <MarketLineChart data={chartData} />
+      <MarketBarChart data={chartData} />
     </Panel>
   );
 };

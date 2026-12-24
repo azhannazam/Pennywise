@@ -407,9 +407,12 @@ const MyInvestment = () => {
                     <Input
                       {...field}
                       type="number"
-                      onChange={(e) =>
-                        field.onChange(Number(e.target.value))
-                      }
+                      inputMode="decimal"
+                      step="0.01"
+                      placeholder="e.g. 189.99"
+                      // Show an empty box instead of a 0 you have to delete first.
+                      value={field.value === 0 ? "" : field.value}
+                      onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
                     />
                     <FormMessage />
                   </FormItem>
@@ -424,9 +427,12 @@ const MyInvestment = () => {
                     <Input
                       {...field}
                       type="number"
-                      onChange={(e) =>
-                        field.onChange(Number(e.target.value))
-                      }
+                      inputMode="numeric"
+                      step="1"
+                      placeholder="e.g. 10"
+                      // Show an empty box instead of a 0 you have to delete first.
+                      value={field.value === 0 ? "" : field.value}
+                      onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
                     />
                     <FormMessage />
                   </FormItem>

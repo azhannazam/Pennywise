@@ -1,9 +1,10 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { MdMoney, MdInsights, MdAccountBalance, MdTrendingUp, MdSavings, MdPieChart, MdSmartphone } from "react-icons/md";
+import { MdInsights, MdAccountBalance, MdTrendingUp, MdSavings, MdPieChart, MdSmartphone } from "react-icons/md";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import Image from "next/image";
 import { User } from "next-auth";
 import { useSession } from "next-auth/react";
 
@@ -60,7 +61,7 @@ export default function LandingPage() {
               transition={{ duration: 0.8 }}
             >
               <div className="flex justify-center items-center space-x-3 mb-8">
-                <MdMoney className="h-12 w-12 text-blue-500" />
+                <Image src="/pennywise-logo.png" width={48} height={48} alt="" className="h-12 w-12" priority />
                 <h1 className="text-4xl font-bold text-white">Pennywise</h1>
               </div>
               <h2 className="text-4xl font-bold tracking-tight text-white sm:text-6xl">

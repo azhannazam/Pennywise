@@ -2,7 +2,7 @@
 import { money } from "@/lib/utils";
 
 import CustomBarChart from "@/components/chart/CustomBarChart";
-import CustomLineChart from "@/components/chart/CustomLineChart";
+import DailySpendingChart from "@/components/chart/DailySpendingChart";
 import CustomPieChart from "@/components/chart/CustomPieChart";
 import CustomCard from "@/components/CustomCard";
 import LatestExpenseTable from "@/components/LatestExpenseTable";
@@ -47,7 +47,6 @@ import { MdSavings } from "react-icons/md";
 const Home = () => {
   const { data: session } = useSession();
   const user: User = session?.user;
-  const [dashboardData, setDashBoardData] = useState<any>({});
   const [saveData, setSaveData] = useState<any>({});
   const [budgetCategories, setBudgetCategories] = useState<any>({});
   // Saved goal (from the server) and the value typed in the dialog are kept apart,
@@ -59,24 +58,10 @@ const Home = () => {
   const [goalDialogOpen, setGoalDialogOpen] = useState<boolean>(false);
   const [range, setRange] = useState<string>("last 30 days");
   const [rangeBar, setRangeBar] = useState<string>("last 6 months");
+  // One time range for the three figures at the top of the page.
+  const [period, setPeriod] = useState<string>("last 30 days");
   const { toast } = useToast();
   const router = useRouter();
-
-  const fetchDashboardData = useCallback(async () => {
-    try {
-      const response = await axios.get<ApiResponse>("/api/dashboard-data");
-      if (response.data.success) {
-        setDashBoardData(response.data.data);
-      } else {
-        console.log(response.data.message);
-      }
-    } catch (error) {
-      const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage =
-        axiosError.response?.data.message ??
-        "Error while fetching dashboard data";
-    }
-  }, []);
 
   const fetchSavingGoal = useCallback(async () => {
     try {
@@ -115,11 +100,10 @@ const Home = () => {
 
   useEffect(() => {
     if (session) {
-      fetchDashboardData();
       fetchSavingGoal();
       fetchUserBudgets();
     }
-  }, [session, fetchDashboardData, fetchSavingGoal, fetchUserBudgets]);
+  }, [session, fetchSavingGoal, fetchUserBudgets]);
 
   const handleGoalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setGoalInput(e.target.value);
@@ -243,25 +227,30 @@ const Home = () => {
       <PageHeader
         title={`Hello, ${user?.username ?? ""}`}
         description="Here's an overview of your spending, savings and budgets."
+        actions={
+          <Select value={period} onValueChange={setPeriod}>
+            <SelectTrigger className="w-full sm:w-[170px]" aria-label="Time range for the figures below">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectLabel>Time range</SelectLabel>
+                <SelectItem value="last 30 days">Last 30 days</SelectItem>
+                <SelectItem value="last month">Last month</SelectItem>
+                <SelectItem value="last 6 months">Last 6 months</SelectItem>
+                <SelectItem value="last year">Last year</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        }
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <CustomCard
-          title="Expenses"
-          amount={dashboardData.totalExpenses}
-          description="Expenses incurred"
-        />
-        <CustomCard
-          title="Items"
-          amount={dashboardData.totalItems}
-          description="Total items"
-        />
-        <CustomCard
-          title="Savings"
-          amount={dashboardData.savings}
-          description="Savings for"
-        />
+      {/* Two columns on a phone, four on a wide screen. */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <CustomCard title="Expenses" description="Spent" period={period} />
+        <CustomCard title="Savings" description="Saved" period={period} />
+        <CustomCard title="Items" description="Expenses recorded" period={period} className="col-span-2 sm:col-span-1" />
 
-        <Card className="flex h-full w-full flex-col justify-between">
+        <Card className="col-span-2 flex h-full w-full flex-col justify-between sm:col-span-1">
           <CardHeader className="space-y-2 p-4 pb-2 sm:p-5 sm:pb-2">
             <div className="flex items-center justify-between">
               <CardDescription className="text-sm">Savings goal</CardDescription>
@@ -354,7 +343,7 @@ const Home = () => {
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Panel
           title="Expenses over time"
-          description="Your daily spending"
+          description="Spending per day or per month"
           action={rangeSelect(setRange, [
             ["last 7 days", "Last 7 days"],
             ["last 30 days", "Last 30 days"],
@@ -363,7 +352,7 @@ const Home = () => {
             ["last year", "Last year"],
           ])}
         >
-          <CustomLineChart range={range} />
+          <DailySpendingChart range={range} />
         </Panel>
         <Panel
           title="Expenses vs savings"

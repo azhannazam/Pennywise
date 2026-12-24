@@ -2,8 +2,6 @@
 
 import { sidebarLinks } from "@/constants";
 import { cn } from "@/lib/utils";
-import { signOut } from "next-auth/react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
@@ -33,15 +31,7 @@ const Sidebar = () => {
                 }
               )}
             >
-              <div className="relative w-6 h-6">
-                <Image
-                  src={item.imgURL}
-                  alt={item.label}
-                  width={30}
-                  height={30}
-                  className="transition-all duration-200"
-                />
-              </div>
+              <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
               <p
                 className="text-sm font-medium"
               >
