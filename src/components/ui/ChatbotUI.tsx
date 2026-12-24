@@ -47,11 +47,12 @@ export default function FinanceAssistant() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || "[]");
       if (Array.isArray(saved)) {
-        setMessages(
-          saved.filter(
-            (m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m?.text === "string"
-          )
+        const valid: Message[] = saved.filter(
+          (m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m?.text === "string"
         );
+        // A question saved without its answer (the page was left while waiting) is dropped.
+        while (valid.length > 0 && valid[valid.length - 1].role === "user") valid.pop();
+        setMessages(valid);
       }
     } catch {
       // A broken saved value just starts a new conversation.

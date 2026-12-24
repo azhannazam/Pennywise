@@ -38,6 +38,11 @@ export function currencyFormatter(currency: string | null | undefined): Intl.Num
       currency: entry.code,
       // Amounts that round to zero never show a minus sign.
       signDisplay: "negative",
+      // Yen and rupiah have no cents, but amounts are stored as typed and not
+      // converted, so show up to 2 decimals rather than rounding 15.99 to 16.
+      ...(entry.code === "JPY" || entry.code === "IDR"
+        ? { minimumFractionDigits: 0, maximumFractionDigits: 2 }
+        : {}),
     });
     formatters.set(entry.code, f);
   }

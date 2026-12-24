@@ -89,7 +89,7 @@ const CustomPieChart: React.FC<{ categoryNames?: string[] }> = ({ categoryNames 
     <Panel
       className="h-full"
       title="Spending by category"
-      description={`${selectedMonth}: ${money(totalExpense)} in total`}
+      description={loading ? `${selectedMonth}: loading…` : `${selectedMonth}: ${money(totalExpense)} in total`}
       action={
         <Select value={selectedMonth} onValueChange={(value) => setSelectedMonth(value)}>
           <SelectTrigger className="w-[150px]" aria-label="Month">

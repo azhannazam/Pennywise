@@ -37,7 +37,7 @@ const VerifyAccount = () => {
 
   const handleOtpChange = (value: string) => {
     setOtpValue(value);
-    form.setValue("code", value);
+    form.setValue("code", value, { shouldValidate: true });
   };
 
   const onSubmit = async (data: z.infer<typeof verifySchema>) => {
@@ -88,9 +88,9 @@ const VerifyAccount = () => {
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <div className="space-y-2">
-          <Label htmlFor="code">Verification code</Label>
+          <Label id="code-label">Verification code</Label>
           <InputOTP
-            id="code"
+            aria-labelledby="code-label"
             maxLength={7}
             pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
             value={otpValue}

@@ -120,6 +120,9 @@ const Header = () => {
     }
   }, [session, fetchUserDetails, fetchUserNotifications, fetchUserData]);
 
+  // userData lists what the user has set up; "budget" is false until they create one.
+  const hasBudgets = userData.some((item) => item.name === "budget" && item.flag === true);
+
   return (
     <div>
       {/* Header */}
@@ -171,14 +174,14 @@ const Header = () => {
                     ))
                   ) : (
                     <p className="border-b pb-3 pt-1 text-muted-foreground">
-                      No budget alerts. You&apos;re within all your limits.
+                      {hasBudgets ? "No budget alerts. You're within all your limits." : "No budget alerts."}
                     </p>
                   )}
                   {userData
                     .filter((item) => item.flag === false && SETUP_TIPS[item.name])
                     .map((item) => (
                       <Link
-                        href={item.route}
+                        href={item.name === "savegoal" ? "/#savings-goal" : item.route}
                         key={item.name}
                         className="border-b pb-3 pt-1 text-primary hover:underline"
                       >

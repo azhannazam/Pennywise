@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
 import UserModel from "@/model/User";
 import { usernameValidation } from "@/schemas/signUpSchema";
-import { isCurrencyCode } from "@/lib/currency";
+import { DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/currency";
 
 // PUT /api/user/update-profile  { fullName?, username?, monthlySalary?, currency? }
 export async function PUT(req: Request) {
@@ -43,6 +43,12 @@ export async function PUT(req: Request) {
         return json({ success: false, message: "Monthly salary must be 0 or more" }, 400);
       }
       user.monthlySalary = salary;
+    }
+
+    // A value outside the list (e.g. from a manual database edit) would fail the
+    // model's check on save, so replace it with the default first.
+    if (!isCurrencyCode(user.currency)) {
+      user.currency = DEFAULT_CURRENCY;
     }
 
     if (currency !== undefined && currency !== null && currency !== "") {

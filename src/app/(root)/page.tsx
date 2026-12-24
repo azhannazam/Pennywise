@@ -60,6 +60,7 @@ const Home = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingRest, setLoadingReset] = useState<boolean>(false);
   const [goalDialogOpen, setGoalDialogOpen] = useState<boolean>(false);
+  const [goalLoading, setGoalLoading] = useState<boolean>(true);
   const [range, setRange] = useState<string>("last 30 days");
   const [rangeBar, setRangeBar] = useState<string>("last 6 months");
   // One time range for the three figures at the top of the page.
@@ -83,6 +84,8 @@ const Home = () => {
       if (axiosError.response?.status !== 404) {
         console.error(axiosError.response?.data.message ?? "Error fetching saving goal");
       }
+    } finally {
+      setGoalLoading(false);
     }
   }, []);
 
@@ -258,7 +261,7 @@ const Home = () => {
         <CustomCard title="Savings" description="Saved" period={period} />
         <CustomCard title="Items" description="Expenses recorded" period={period} className="col-span-2 sm:col-span-1" />
 
-        <Card className="col-span-2 flex h-full w-full flex-col justify-between sm:col-span-1">
+        <Card id="savings-goal" className="col-span-2 flex h-full w-full scroll-mt-24 flex-col justify-between sm:col-span-1">
           <CardHeader className="space-y-2 p-4 pb-2 sm:p-5 sm:pb-2">
             <div className="flex items-center justify-between">
               <CardDescription className="text-sm">Savings goal</CardDescription>
@@ -325,16 +328,22 @@ const Home = () => {
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-5 sm:pt-0">
-            {goalAmount > 0 ? (
+            {goalLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-2.5 w-full" />
+              </div>
+            ) : goalAmount > 0 ? (
               <>
-                <div className="flex justify-between items-center">
-                  <div className="flex flex-col">
+                {/* Wraps onto two lines when long amounts (e.g. "RM 10,000.00") don't fit side by side. */}
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                  <div className="flex min-w-0 flex-col">
                     <span className="text-sm text-muted-foreground">Current</span>
-                    <span className="text-lg font-semibold text-green-500">{money(saveData?.currentSave || 0)}</span>
+                    <span className="text-lg font-semibold text-green-500 xl:text-base">{money(saveData?.currentSave || 0)}</span>
                   </div>
-                  <div className="flex flex-col items-end">
+                  <div className="ml-auto flex min-w-0 flex-col items-end">
                     <span className="text-sm text-muted-foreground">Goal</span>
-                    <span className="text-lg font-semibold">{money(goalAmount || 0)}</span>
+                    <span className="text-lg font-semibold xl:text-base">{money(goalAmount || 0)}</span>
                   </div>
                 </div>
                 <div className="space-y-1.5">
