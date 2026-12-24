@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { CURRENCY_CODES } from "@/lib/currency";
 
 interface User extends Document {
   fullName: string;
@@ -59,7 +60,7 @@ const UserSchema: Schema<User> = new mongoose.Schema({
     },
     currency: {
       type: String,
-      enum: ["USD", "EUR", "GBP", "JPY", "BDT"],
+      enum: CURRENCY_CODES,
       default: "USD", // Default currency
     },
     // Brute-force protection (see the sign-in and verify-code checks).

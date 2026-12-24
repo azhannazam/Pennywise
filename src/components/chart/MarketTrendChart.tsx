@@ -143,10 +143,11 @@ const MarketTrendChart: React.FC<{ investmentData: StockData; notice?: React.Rea
       description="Today's biggest moves, in % change. The table below lists every stock."
       action={
         <Select
+          value={stockCategory}
           onValueChange={(value) => setStockCategory(value as StockCategory)}
         >
           <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Top gainers" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>

@@ -89,6 +89,32 @@ export default function LandingPage() {
               </div>
             </motion.div>
           </div>
+
+          {/* A look at the app itself (sample data). */}
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.3 }}
+            className="mx-auto mt-16 max-w-5xl"
+          >
+            <div className="overflow-hidden rounded-xl border border-white/10 bg-gray-900 shadow-2xl shadow-blue-500/10">
+              <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5" aria-hidden="true">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-yellow-400/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
+              </div>
+              <Image
+                src="/landing/dashboard.png"
+                width={1440}
+                height={900}
+                sizes="(max-width: 1024px) 100vw, 1024px"
+                alt="The Pennywise dashboard: spending, savings and a savings goal, with charts of spending over time and expenses against savings"
+                className="h-auto w-full"
+                priority
+              />
+            </div>
+            <p className="mt-3 text-center text-xs text-gray-400">The dashboard, shown with sample data.</p>
+          </motion.div>
         </div>
       </div>
 

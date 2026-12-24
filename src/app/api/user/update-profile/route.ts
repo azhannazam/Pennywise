@@ -4,8 +4,9 @@ export const dynamic = "force-dynamic";
 import { badJson, json, readJson, requireUser } from "@/lib/apiAuth";
 import UserModel from "@/model/User";
 import { usernameValidation } from "@/schemas/signUpSchema";
+import { isCurrencyCode } from "@/lib/currency";
 
-// PUT /api/user/update-profile  { fullName?, username?, monthlySalary? }
+// PUT /api/user/update-profile  { fullName?, username?, monthlySalary?, currency? }
 export async function PUT(req: Request) {
   try {
     const auth = await requireUser();
@@ -14,7 +15,7 @@ export async function PUT(req: Request) {
 
     const body = await readJson(req);
     if (!body) return badJson();
-    const { fullName, username, monthlySalary } = body as Record<string, any>;
+    const { fullName, username, monthlySalary, currency } = body as Record<string, any>;
 
     if (typeof fullName === "string" && fullName.trim()) {
       user.fullName = fullName.trim();
@@ -44,12 +45,19 @@ export async function PUT(req: Request) {
       user.monthlySalary = salary;
     }
 
+    if (currency !== undefined && currency !== null && currency !== "") {
+      if (!isCurrencyCode(currency)) {
+        return json({ success: false, message: "Pick a currency from the list" }, 400);
+      }
+      user.currency = currency;
+    }
+
     await user.save();
 
     return json({
       success: true,
       message: "User details updated successfully",
-      data: { username: user.username, fullName: user.fullName },
+      data: { username: user.username, fullName: user.fullName, currency: user.currency },
     });
   } catch (error) {
     console.error("Error updating user details:", error);

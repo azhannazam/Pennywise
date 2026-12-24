@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import React from "react";
 import { Button } from "@/components/ui/button";
@@ -153,6 +154,55 @@ export function Pager({
           Next
         </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Shown where a chart or list has nothing to show yet, with an optional link to the
+ * page where the user can add the missing data.
+ */
+export function EmptyState({
+  title,
+  description,
+  actionLabel,
+  actionHref,
+  className,
+}: {
+  title: string;
+  description?: string;
+  actionLabel?: string;
+  actionHref?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center",
+        className
+      )}
+    >
+      <p className="font-medium text-foreground">{title}</p>
+      {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
+      {actionLabel && actionHref && (
+        <Link
+          href={actionHref}
+          className="mt-2 inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {actionLabel}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** Placeholder with the same height as a chart, shown while its data loads. */
+export function ChartSkeleton({ height = 300 }: { height?: number }) {
+  return (
+    <div className="flex items-end gap-2 px-2" style={{ height }} role="status" aria-label="Loading chart">
+      {[45, 70, 30, 85, 55, 65, 40, 75].map((h, i) => (
+        <div key={i} className="flex-1 animate-pulse rounded-t-md bg-muted" style={{ height: `${h}%` }} />
+      ))}
     </div>
   );
 }

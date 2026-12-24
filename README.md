@@ -37,11 +37,11 @@ Every API route that reads or changes user data checks the login session and onl
 
 - **Dashboard** with spending, number of expenses and savings for a period, a savings goal with progress, charts of spending over time, expenses against savings, and spending by category.
 - **Budgets** per category and month, with progress bars, a warning when a limit is passed and a notification the first time it happens.
-- **Expenses** to add, edit, delete, search and filter by period.
+- **Expenses** to add, edit, delete, search (by description or category) and filter by period.
 - **AI Feedback** for any period you choose.
-- **AI Chatbot** with suggested questions.
+- **AI Chatbot** as a conversation: suggested questions to start, and follow-up questions that build on earlier answers.
 - **Investments**: today's biggest market movers, news about the stocks you own, and your own list of stocks.
-- **Accounts** with email and password (verified by a code sent by email) or Google sign-in, a profile with name and monthly salary, a profile picture and a password change. Repeated wrong passwords lock the account for a while.
+- **Accounts** with email and password (verified by a code sent by email) or Google sign-in, a profile with name, monthly salary and currency, a profile picture and a password change. Repeated wrong passwords lock the account for a while.
 
 | | |
 |---|---|
@@ -176,7 +176,7 @@ The answers from Gemini were not scored. They depend on the model Google serves,
 - **The free AI limit can run out.** When Google's free limit for the model is reached, AI Feedback and the chatbot say so and ask you to try again later. Another model can be set with `GEMINI_MODEL`.
 - **Market data is delayed and limited.** The free Alpha Vantage plan allows 25 requests a day, so market movers are refreshed every 6 hours.
 - The classifier knows three kinds of question and English only. Other questions still get an answer, with general instructions.
-- All amounts are in US dollars; there is no currency setting yet. There is no bank import, so expenses are entered by hand.
+- The currency setting (US dollar, Malaysian ringgit and eight others) changes how amounts are shown; it does not convert amounts already entered. Stock prices are always in US dollars. There is no bank import, so expenses are entered by hand.
 - The app has a dark theme only.
 - Possible next steps: import of bank statements (CSV), currencies in the interface, a light theme, automated tests, and a larger, more varied question set for the classifier.
 

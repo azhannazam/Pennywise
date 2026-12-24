@@ -42,7 +42,9 @@ export async function GET(req: Request) {
     const query: Record<string, unknown> = { user: auth.userId, ...dateFilter };
     if (search) {
       // Escape the text so characters like "(" or "+" don't break the search.
-      query.category = { $regex: escapeRegex(search), $options: "i" };
+      // Matches the category or the description, e.g. "taxi" finds "Taxi to the airport".
+      const pattern = { $regex: escapeRegex(search), $options: "i" };
+      query.$or = [{ category: pattern }, { description: pattern }];
     }
 
     const [expenses, totalExpenses] = await Promise.all([

@@ -3,6 +3,22 @@ import Sidebar from "@/components/Sidebar";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../api/auth/[...nextauth]/options";
 import { redirect } from "next/navigation";
+import mongoose from "mongoose";
+import dbConnect from "@/lib/dbConnect";
+import UserModel from "@/model/User";
+import { CurrencyProvider } from "@/context/CurrencyContext";
+
+// The user's chosen currency, so amounts show the right symbol from the first render.
+async function readCurrency(userId?: string): Promise<string | undefined> {
+  if (!userId || !mongoose.isValidObjectId(userId)) return undefined;
+  try {
+    await dbConnect();
+    const user = await UserModel.findById(userId).select("currency").lean();
+    return user?.currency;
+  } catch {
+    return undefined; // fall back to the default currency rather than failing the page
+  }
+}
 
 
 
@@ -18,8 +34,10 @@ export default async function RootLayout({
     redirect("/sign-in");
   }
 
-  return (
+  const currency = await readCurrency(session.user?._id);
 
+  return (
+    <CurrencyProvider initialCurrency={currency}>
     <div className="flex flex-col h-screen">
       {/* Header */}
       <Header />
@@ -38,5 +56,6 @@ export default async function RootLayout({
         </main>
       </div>
     </div>
+    </CurrencyProvider>
   );
 }

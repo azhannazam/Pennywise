@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn, money } from "@/lib/utils";
 import { CalendarIcon, Loader2 } from "lucide-react";
 import React, { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
@@ -20,17 +20,8 @@ import ReactMarkdown, { Components } from 'react-markdown';
 
 
 
-// "1234.5" -> "1,234.50 USD" (falls back to the plain number for unknown codes).
-const formatMoney = (value: number, currency?: string) => {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currency || "USD",
-    }).format(value ?? 0);
-  } catch {
-    return `${Number(value ?? 0).toFixed(2)} ${currency ?? ""}`.trim();
-  }
-};
+// Same money format as the rest of the app, in the currency the feedback was made in.
+const formatMoney = (value: number, currency?: string) => money(value, currency);
 
 const MyFeedBack = () => {
   const [startDate, setStartDate] = useState<Date>();
