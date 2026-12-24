@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -161,15 +162,15 @@ const CreateCard = ({ fetchUserBudgets }: { fetchUserBudgets: () => void }) => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Budget amount</FormLabel>
-                    <Input
-                      {...field}
-                      type="number"
+                    <NumberInput
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
                       inputMode="decimal"
                       step="0.01"
                       placeholder="e.g. 500"
-                      // Show an empty box instead of a 0 you have to delete first.
-                      value={field.value === 0 ? "" : field.value}
-                      onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+                      value={field.value}
+                      onValueChange={field.onChange}
                     />
                     <FormMessage />
                   </FormItem>

@@ -1,7 +1,7 @@
 "use client";
 import { cn, money } from "@/lib/utils";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import axios from "axios";
 
@@ -18,22 +18,21 @@ interface CustomCardProps {
 const CustomCard: React.FC<CustomCardProps> = ({ title, description, period, className }) => {
   const [value, setValue] = useState<number | null>(null);
 
-  const fetchData = useCallback(async () => {
-    try {
-      const response = await axios.get<any>(
-        `/api/dashboard-data/dashboard-inside?title=${title}&time=${encodeURIComponent(period)}`
-      );
-      if (response.data.success) {
-        setValue(Number(response.data.data));
-      }
-    } catch {
-      // Leave the last figure in place; the other cards still load.
-    }
-  }, [title, period]);
-
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    // Ignore a slow answer for a period that is no longer selected.
+    let current = true;
+    axios
+      .get<any>(`/api/dashboard-data/dashboard-inside?title=${title}&time=${encodeURIComponent(period)}`)
+      .then((response) => {
+        if (current && response.data.success) setValue(Number(response.data.data));
+      })
+      .catch(() => {
+        // Leave the last figure in place; the other cards still load.
+      });
+    return () => {
+      current = false;
+    };
+  }, [title, period]);
 
   return (
     <Card className={cn("flex h-full w-full flex-col justify-center", className)}>

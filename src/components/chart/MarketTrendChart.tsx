@@ -80,12 +80,20 @@ const MarketBarChart: React.FC<{ data: Row[] }> = ({ data }) => {
   if (data.length === 0) {
     return <p className="py-12 text-center text-sm text-muted-foreground">No market data to show.</p>;
   }
+  // Bars always start at 0. Leave room past the longest bar for its label: on the
+  // right for gains, on the left for losses.
+  const allNegative = data.every((row) => row.change < 0);
+  const domain: [number, number] = [
+    Math.min(0, ...data.map((r) => r.change)) * 1.25,
+    Math.max(0, ...data.map((r) => r.change)) * 1.25,
+  ];
   return (
     <ResponsiveContainer width="100%" height={Math.max(220, data.length * 30 + 40)}>
-      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 48 }}>
+      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
         <XAxis
           type="number"
+          domain={domain}
           tickFormatter={formatChange}
           tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
           stroke="hsl(var(--border))"
@@ -104,7 +112,7 @@ const MarketBarChart: React.FC<{ data: Row[] }> = ({ data }) => {
           ))}
           <LabelList
             dataKey="change"
-            position="right"
+            position={allNegative ? "left" : "right"}
             formatter={(v: any) => formatChange(Number(v))}
             style={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
           />
